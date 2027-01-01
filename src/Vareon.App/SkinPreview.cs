@@ -2,7 +2,7 @@ using System.Numerics;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics.Imaging;
-namespace Vanta.App;
+namespace Vareon.App;
 
 // Small software renderer for the 3D skin model: orthographic, depth tested, hard pixel edges
 sealed class SkinPreview(byte[] data, int width, int height)
