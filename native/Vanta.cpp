@@ -372,8 +372,11 @@ static void Sprint(bool inGame) {
     last = down;
     sprinting = m.on && (m.mode == 2 || (m.mode == 1 ? down : toggled));
     if (sprintReleased.exchange(false)) held = 0; // the real key-up also released ours
+    bool direct = vanta::sdk::SprintAvailable();
+    vanta::sdk::SetSprint(sprinting && m.mode != 1 && inGame && !menuOpen);
+    if (direct && !held) return; // key presses are only the fallback
     static ULONGLONG at; ULONGLONG now = GetTickCount64();
-    bool want = sprinting && m.mode != 1 && inGame && !menuOpen && Down(forwardKey) && !Down(VK_ESCAPE) && !Down('Q');
+    bool want = !direct && sprinting && m.mode != 1 && inGame && !menuOpen && Down(forwardKey) && !Down(VK_ESCAPE) && !Down('Q');
     auto send = [](int key, bool up) {
         INPUT in{}; in.type = INPUT_KEYBOARD; in.ki.wScan = (WORD)MapVirtualKeyW(key, MAPVK_VK_TO_VSC);
         in.ki.dwFlags = KEYEVENTF_SCANCODE | (key == VK_RCONTROL || key == VK_RMENU ? KEYEVENTF_EXTENDEDKEY : 0) | (up ? KEYEVENTF_KEYUP : 0);

@@ -21,4 +21,7 @@ void SetZoom(float factor, bool smooth); // 1 is the game's own view
 // Hand and held item
 bool HideHandAvailable();
 void SetHideHand(bool hide); // false leaves the game's own option
+
+bool SprintAvailable();
+void SetSprint(bool sprint); // false leaves the player's own input
 }

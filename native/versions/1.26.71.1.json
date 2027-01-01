@@ -5,6 +5,7 @@
     "MinecraftGame::_update": "E8 ? ? ? ? 90 48 8B 8F ? ? ? ? BA ? ? ? ? E8 ? ? ? ? 90 48 8B 9F",
     "MinecraftPackets::createPacket": "56 48 83 EC ? 48 89 CE 81 FA",
     "operatorNew": "56 48 83 EC ? 48 89 CE 48 8B 0D ? ? ? ? 48 8B 01",
+    "ClientInputUpdateSystemInternal::tickUpdateClientInput": "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC ? ? ? ? 4C 8B 94 24",
     "Options::getHideHand": "48 83 EC 38 48 8B 05 ? ? ? ? 48 31 E0 48 89 44 24 ? 48 8B 01 48 8B 40 08 48 8D 54 24 ? 41 B8 A6 01 00 00",
     "LevelRenderer::renderLevel": "55 41 57 41 56 41 54 56 57 53 48 81 EC ? ? ? ? 48 8D AC 24 ? ? ? ? 44 0F 29 9D ? ? ? ? 44 0F 29 95 ? ? ? ? 66 44 0F 7F 8D"
   },

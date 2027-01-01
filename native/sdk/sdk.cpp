@@ -218,6 +218,41 @@ void StartHand(Data& data) {
     else Log("Hide hand: unavailable");
 }
 
+// Sprint: sets the sprint input the game reads, so no key is pressed. The movement system's
+// ninth argument is the player's MoveInputComponent (confirmed on 1.26.71.1 with a probe).
+using U = uintptr_t;
+using InputFn = void (*)(U, U, U, U, U, U, U, U, U, U, U, U, U, U, U, U, U, U);
+InputFn realInput;
+std::atomic<bool> sprintReady{false}, wantSprint{false};
+constexpr size_t RawInput = 16;
+constexpr uint32_t SprintBit = 1u << 8;
+
+bool WriteSprint(U component, bool on) {
+    __try {
+        uint32_t& raw = *reinterpret_cast<uint32_t*>(component + RawInput);
+        if (on) raw |= SprintBit; else raw &= ~SprintBit;
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
+void OnInput(U a, U b, U c, U d, U e, U f, U g, U h, U i, U j, U k, U l, U m, U n, U o, U p, U q, U r) {
+    static bool forced;
+    bool want = wantSprint;
+    // when turning off, release once so the input cannot stay stuck
+    if (sprintReady && (want || forced)) {
+        if (!WriteSprint(i, want)) { sprintReady = false; Log("Sprint stopped: could not write the input"); }
+        forced = want;
+    }
+    realInput(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q, r);
+}
+
+void StartSprint(Data& data) {
+    const char* name = "ClientInputUpdateSystemInternal::tickUpdateClientInput";
+    const uint8_t* at = Find(name, data[name], [](const uint8_t* m) { return m; });
+    if (at && Hook(at, reinterpret_cast<void*>(&OnInput), realInput)) { sprintReady = true; Log("Sprint: ready"); }
+    else Log("Sprint: unavailable, using key presses");
+}
+
 void Unavailable(const std::string& why) { SetStatus(why); SetZoomStatus(why); }
 }
 
@@ -237,6 +272,7 @@ void Start(HMODULE self) {
     StartCommands(data);
     StartCamera(data);
     StartHand(data);
+    StartSprint(data);
 }
 
 bool CommandsAvailable() { return ready; }
@@ -244,6 +280,8 @@ std::string Status() { std::lock_guard<std::mutex> g(lock); return status; }
 bool ZoomAvailable() { return zoomReady; }
 bool HideHandAvailable() { return handReady; }
 void SetHideHand(bool hide) { hideHand = hide; }
+bool SprintAvailable() { return sprintReady; }
+void SetSprint(bool sprint) { wantSprint = sprint; }
 std::string ZoomStatus() { std::lock_guard<std::mutex> g(lock); return zoomStatus; }
 void SetZoom(float factor, bool smooth) { zoomSmooth = smooth; zoomTarget = factor; }
 
