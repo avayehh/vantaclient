@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text.Json;
-namespace Vanta.App;
+namespace Vareon.App;
 
 // Talks to the local Discord client; the status lasts while both the launcher and Minecraft are open
 static class DiscordPresence
@@ -22,7 +22,7 @@ static class DiscordPresence
             }
             await Send(0, new { v = 1, client_id = appId });
             await Send(1, new { cmd = "SET_ACTIVITY", nonce = "1", args = new { pid = Environment.ProcessId,
-                activity = new { details = "Playing Minecraft", state = "with Vanta",
+                activity = new { details = "Playing Minecraft", state = "with Vareon",
                     timestamps = new { start = DateTimeOffset.UtcNow.ToUnixTimeSeconds() } } } });
             while (Process.GetProcessesByName("Minecraft.Windows").Length > 0) await Task.Delay(5000);
         }

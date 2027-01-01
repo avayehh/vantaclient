@@ -7,7 +7,7 @@
 #include <cstdio>
 #include <string>
 
-namespace vanta::zoom {
+namespace vareon::zoom {
 namespace {
 bool enabled = true, scroll = true, smooth = true, slow = true, hand = false;
 std::atomic<int> key{'C'};
@@ -21,7 +21,7 @@ std::atomic<long long> wheelMoved{0};
 
 std::wstring File() {
     wchar_t root[MAX_PATH]{}; GetEnvironmentVariableW(L"LOCALAPPDATA", root, MAX_PATH);
-    std::wstring dir = std::wstring(root) + L"\\Vanta"; CreateDirectoryW(dir.c_str(), nullptr);
+    std::wstring dir = std::wstring(root) + L"\\Vareon"; CreateDirectoryW(dir.c_str(), nullptr);
     return dir + L"\\zoom.txt";
 }
 }
@@ -90,7 +90,7 @@ void Settings(const char* keyWarning) {
     changed |= ImGui::Checkbox("Smooth", &smooth);
     changed |= ImGui::Checkbox("Lower sensitivity while zoomed", &slow);
     changed |= ImGui::Checkbox("Hide hand and held item while zoomed", &hand);
-    if (!sdk::HideHandAvailable()) ImGui::TextWrapped("Hiding the hand is unavailable (see vanta.log).");
+    if (!sdk::HideHandAvailable()) ImGui::TextWrapped("Hiding the hand is unavailable (see vareon.log).");
     if (ImGui::Button("Reset to defaults")) { // stays enabled or disabled
         key = 'C'; mode = 0; amount = live = 4; scroll = smooth = slow = true; hand = false; binding = false; changed = true;
     }

@@ -3,7 +3,7 @@
 #pragma once
 #include <windows.h>
 
-namespace vanta::zoom {
+namespace vareon::zoom {
 void Load();
 void Save();
 bool& Enabled();
