@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace vanta {
+namespace vareon {
 constexpr float MinZoom = 1.5f, MaxZoom = 20.0f;
 
 inline float ClampZoom(float amount) { return !(amount >= MinZoom) ? MinZoom : amount > MaxZoom ? MaxZoom : amount; }

@@ -1,4 +1,4 @@
-// Vanta in-game client (DirectX 12): mod menu and HUD
+// Vareon in-game client (DirectX 12): mod menu and HUD
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <windows.h>
 #include <d3d12.h>
@@ -50,18 +50,18 @@ struct Place { float x, y, scale = 1, opacity = 0.25f; };
 static int layout = 0;
 struct Module { const char* name; const char* category; bool on = false, pinned = false; bool background = true, hours24 = true, artwork = true, progress = true, buttons = true, wasd = true, space = true, mouse = true, showState = true; int mode = 0; Place places[3]{}; Place& p() { return places[layout]; } const Place& p() const { return places[layout]; } };
 static Module mods[] = {{"FPS Counter","HUD"},{"Clock","HUD"},{"CPS Counter","Input"},{"Keystrokes","Input"},{"Crosshair","Visual"},{"Music Display","HUD"},{"Toggle Sprint","Input"},{"Debug Screen","HUD"},{"Snap Look","Input"},{"Command Hotkeys","Input"},{"Zoom","Visual"},{"Coordinates","HUD"},{"Direction","HUD"},{"Speed","HUD"},{"Session Timer","HUD"}};
-static vanta::hotkeys::Keys HotkeyKeys() { return {menuVk, mods[8].on ? snapKey : 0, sprintKey, sneakKey, mods[10].on ? vanta::zoom::Key() : 0}; }
+static vareon::hotkeys::Keys HotkeyKeys() { return {menuVk, mods[8].on ? snapKey : 0, sprintKey, sneakKey, mods[10].on ? vareon::zoom::Key() : 0}; }
 
 static bool IsHud(int i) { return i < 8 || i >= 11; }
 static const Place defaults[15] = {{0.01f,0.02f},{0.01f,0.09f},{0.01f,0.16f},{0.01f,0.95f},{0.5f,0.5f},{0.99f,0.02f},{0.01f,0.23f},{0.01f,0.35f},{},{},{},{0.01f,0.45f},{0.01f,0.52f},{0.01f,0.59f},{0.01f,0.66f}};
 static bool hudEditor, snap = true; static int grid = 16, selected = -1; static Place backup[15][3];
-static std::wstring VantaFile(const wchar_t* name) {
+static std::wstring VareonFile(const wchar_t* name) {
     wchar_t root[MAX_PATH]{}; GetEnvironmentVariableW(L"LOCALAPPDATA", root, MAX_PATH);
-    std::wstring dir = std::wstring(root) + L"\\Vanta"; CreateDirectoryW(dir.c_str(), nullptr); return dir + L"\\" + name;
+    std::wstring dir = std::wstring(root) + L"\\Vareon"; CreateDirectoryW(dir.c_str(), nullptr); return dir + L"\\" + name;
 }
-static void WriteNumber(const wchar_t* name, int value) { FILE* f = nullptr; if (!_wfopen_s(&f, VantaFile(name).c_str(), L"w") && f) { fprintf(f, "%d", value); fclose(f); } }
+static void WriteNumber(const wchar_t* name, int value) { FILE* f = nullptr; if (!_wfopen_s(&f, VareonFile(name).c_str(), L"w") && f) { fprintf(f, "%d", value); fclose(f); } }
 static void ReadMenuKey() {
-    FILE* f = nullptr; if (_wfopen_s(&f, VantaFile(L"menu-key.txt").c_str(), L"r") || !f) return;
+    FILE* f = nullptr; if (_wfopen_s(&f, VareonFile(L"menu-key.txt").c_str(), L"r") || !f) return;
     int k = 0; if (fscanf_s(f, "%d", &k) == 1 && k > 0 && k < 256 && k != VK_ESCAPE) menuVk = k; fclose(f);
 }
 static bool Down(int key) { return (GetAsyncKeyState(key) & 0x8000) != 0; }
@@ -95,7 +95,7 @@ static Module* editing;
 
 static void Save(bool load) {
     wchar_t root[MAX_PATH]{}; if (!GetEnvironmentVariableW(L"LOCALAPPDATA", root, MAX_PATH)) return;
-    std::wstring dir = std::wstring(root) + L"\\Vanta"; CreateDirectoryW(dir.c_str(), nullptr);
+    std::wstring dir = std::wstring(root) + L"\\Vareon"; CreateDirectoryW(dir.c_str(), nullptr);
     if (load) for (int i = 0; i < 15; ++i) for (Place& p : mods[i].places) p = defaults[i];
     FILE* file = nullptr; if (_wfopen_s(&file, (dir + L"\\client-v2.cfg").c_str(), load ? L"r" : L"w") || !file) return;
     int sn = snap;
@@ -112,7 +112,7 @@ static void Save(bool load) {
     };
     for (int i = 0; i < 7; ++i) entry(i);
     FILE* extra = nullptr;
-    if (!_wfopen_s(&extra, VantaFile(L"hud-extra.txt").c_str(), load ? L"r" : L"w") && extra) {
+    if (!_wfopen_s(&extra, VareonFile(L"hud-extra.txt").c_str(), load ? L"r" : L"w") && extra) {
         for (int i = 11; i < 15; ++i) {
             Module& m = mods[i]; int on = m.on, back = m.background;
             if (!load) fprintf(extra, "%d %d\n", on, back); else if (fscanf_s(extra, "%d %d", &on, &back) == 2) { m.on = on; m.background = back; }
@@ -159,8 +159,8 @@ static void Card(Module& m, ImVec2 a, float u) {
         d->AddLine(at(258 + 7 * x, 26 + 7 * y), at(258 + 10 * x, 26 + 10 * y), IM_COL32(205,205,205,255), 2.5f * u); }
     if (Hit("toggle", at(286, 16), {40 * u, 20 * u})) {
         m.on = !m.on;
-        if (&m == &mods[9]) { vanta::hotkeys::Enabled() = m.on; vanta::hotkeys::SaveEnabled(); }
-        if (&m == &mods[10]) { vanta::zoom::Enabled() = m.on; vanta::zoom::Save(); }
+        if (&m == &mods[9]) { vareon::hotkeys::Enabled() = m.on; vareon::hotkeys::SaveEnabled(); }
+        if (&m == &mods[10]) { vareon::zoom::Enabled() = m.on; vareon::zoom::Save(); }
     }
     d->AddRectFilled(at(286, 16), at(326, 36), m.on ? IM_COL32_WHITE : IM_COL32(80,80,80,255), 10 * u);
     d->AddCircleFilled(at(m.on ? 316.f : 296.f, 26), 7 * u, m.on ? IM_COL32(20,20,20,255) : IM_COL32_WHITE);
@@ -193,14 +193,14 @@ static void CrosshairEditor(Module& m) {
 }
 
 static void Settings(Module& m) {
-    if (ImGui::Button("< Back")) { editing = nullptr; vanta::hotkeys::Closed(); }
+    if (ImGui::Button("< Back")) { editing = nullptr; vareon::hotkeys::Closed(); }
     ImGui::SameLine(); ImGui::TextUnformatted(m.name); ImGui::Separator();
     if (&m == &mods[4]) { CrosshairEditor(m); return; }
-    if (&m == &mods[9]) { vanta::hotkeys::Editor(HotkeyKeys()); m.on = vanta::hotkeys::Enabled(); return; }
+    if (&m == &mods[9]) { vareon::hotkeys::Editor(HotkeyKeys()); m.on = vareon::hotkeys::Enabled(); return; }
     if (&m == &mods[10]) {
-        int key = vanta::zoom::Key();
+        int key = vareon::zoom::Key();
         const char* warning = key == menuVk ? "The menu key can't also zoom." : mods[8].on && key == snapKey ? "Snap Look uses this key too." : nullptr;
-        vanta::zoom::Settings(warning); m.on = vanta::zoom::Enabled(); return;
+        vareon::zoom::Settings(warning); m.on = vareon::zoom::Enabled(); return;
     }
     ImGui::Checkbox("Enabled", &m.on);
     if (&m == &mods[8]) {
@@ -221,7 +221,7 @@ static void Settings(Module& m) {
     if (&m != &mods[4]) ImGui::Checkbox("Background", &m.background);
     if (&m == &mods[1]) ImGui::Checkbox("24-hour time", &m.hours24);
     if (&m == &mods[5]) { ImGui::Checkbox("Album artwork", &m.artwork); ImGui::Checkbox("Progress bar", &m.progress); ImGui::Checkbox("Playback buttons", &m.buttons);
-        ImGui::TextUnformatted("Playback buttons can be clicked while the Vanta menu is open."); }
+        ImGui::TextUnformatted("Playback buttons can be clicked while the Vareon menu is open."); }
     if (&m == &mods[3]) { ImGui::Checkbox("WASD", &m.wasd); ImGui::Checkbox("Space bar", &m.space); ImGui::Checkbox("Mouse buttons", &m.mouse); }
     if (&m == &mods[6]) { ImGui::Combo("Mode", &m.mode, "Toggle (tap sprint key)\0Hold (normal sprint)\0Always sprint\0"); ImGui::Checkbox("Show state", &m.showState);
         char name[64] = "unknown"; GetKeyNameTextA(MapVirtualKeyA(sprintKey, MAPVK_VK_TO_VSC) << 16, name, 64);
@@ -234,7 +234,7 @@ static void Menu(ImVec2 screen, float u) {
     const char* tabs[] = {"Quick Access","All","Visual","HUD","Input"};
     ImGui::SetNextWindowPos({screen.x / 2, screen.y / 2}, ImGuiCond_Always, {0.5f, 0.5f});
     ImGui::SetNextWindowSize({736 * u, 600 * u});
-    ImGui::Begin("Vanta", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
+    ImGui::Begin("Vareon", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
     if (editing) { Settings(*editing); ImGui::End(); return; }
     for (int i = 0; i < 5; ++i) {
         ImGui::PushStyleColor(ImGuiCol_Button, tab == i ? IM_COL32(242,242,242,255) : IM_COL32(0,0,0,0));
@@ -290,7 +290,7 @@ LUID adapterId{};
 static std::atomic<bool> sprintDown{false}, sprintReleased{false};
 
 static int Modifiers() {
-    return (Down(VK_CONTROL) ? vanta::Ctrl : 0) | (Down(VK_SHIFT) ? vanta::Shift : 0) | (Down(VK_MENU) ? vanta::Alt : 0);
+    return (Down(VK_CONTROL) ? vareon::Ctrl : 0) | (Down(VK_SHIFT) ? vareon::Shift : 0) | (Down(VK_MENU) ? vareon::Alt : 0);
 }
 
 // Turns a key press into text using the game window's keyboard layout
@@ -312,14 +312,14 @@ static bool HotkeyEvent(const KBDLLHOOKSTRUCT& k) {
     if (k.flags & LLKHF_UP) { held[vk] = false; bool eat = swallowed[vk]; swallowed[vk] = false; return eat; }
     bool repeat = held[vk]; held[vk] = true;
     if (repeat) return swallowed[vk];
-    if (vanta::IsModifierKey(vk) || GetForegroundWindow() != game) return false;
-    if (vanta::hotkeys::capturing && menuOpen) { vanta::hotkeys::Capture(vk, Modifiers()); return swallowed[vk] = true; }
+    if (vareon::IsModifierKey(vk) || GetForegroundWindow() != game) return false;
+    if (vareon::hotkeys::capturing && menuOpen) { vareon::hotkeys::Capture(vk, Modifiers()); return swallowed[vk] = true; }
     if (menuOpen) { Type(k); return false; }
-    if (InGame() && vanta::hotkeys::Press(vk, Modifiers(), HotkeyKeys())) return swallowed[vk] = true;
+    if (InGame() && vareon::hotkeys::Press(vk, Modifiers(), HotkeyKeys())) return swallowed[vk] = true;
     return false;
 }
 
-// Sees only whether the sprint key is physically pressed; Vanta's own key presses are ignored
+// Sees only whether the sprint key is physically pressed; Vareon's own key presses are ignored
 static LRESULT CALLBACK Keys(int code, WPARAM wp, LPARAM lp) {
     auto* k = reinterpret_cast<KBDLLHOOKSTRUCT*>(lp);
     if (code == HC_ACTION && !(k->flags & LLKHF_INJECTED)) {
@@ -352,12 +352,12 @@ static void ReadBindings() {
     FILE* file = nullptr; if (newest.empty() || _wfopen_s(&file, newest.c_str(), L"r") || !file) return;
     auto map = [](int k) { return k == VK_CONTROL ? VK_LCONTROL : k == VK_SHIFT ? VK_LSHIFT : k == VK_MENU ? VK_LMENU : k; };
     char line[512]; static bool viewRead;
-    vanta::hotkeys::ClearGameBindings();
+    vareon::hotkeys::ClearGameBindings();
     while (fgets(line, sizeof(line), file)) {
         if (!viewRead) if (const char* v = strstr(line, "game_thirdperson:")) { int n = atoi(v + 17); if (n >= 0 && n < 3) view = n; }
         if (!strstr(line, "keyboard_type_0_")) continue;
         if (const char* name = strstr(line, "key.")) if (const char* value = strchr(name, ':')) {
-            int k = atoi(value + 1); if (k > 0 && k < 256) vanta::hotkeys::SetGameBinding(map(k), std::string(name + 4, value));
+            int k = atoi(value + 1); if (k > 0 && k < 256) vareon::hotkeys::SetGameBinding(map(k), std::string(name + 4, value));
         }
         if (const char* v = strstr(line, "key.sneak:")) { int k = atoi(v + 10); if (k > 0 && k < 256) sneakKey = map(k); }
         if (const char* v = strstr(line, "key.sprint:")) { int k = atoi(v + 11); if (k > 0 && k < 256) sprintKey = map(k); }
@@ -368,7 +368,7 @@ static void ReadBindings() {
 }
 
 static DWORD WINAPI Keyboard(LPVOID) {
-    ReadBindings(); ReadMenuKey(); vanta::hotkeys::Load(); mods[9].on = vanta::hotkeys::Enabled(); vanta::zoom::Load(); mods[10].on = vanta::zoom::Enabled();
+    ReadBindings(); ReadMenuKey(); vareon::hotkeys::Load(); mods[9].on = vareon::hotkeys::Enabled(); vareon::zoom::Load(); mods[10].on = vareon::zoom::Enabled();
     HHOOK hook = SetWindowsHookExW(WH_KEYBOARD_LL, Keys, GetModuleHandleW(nullptr), 0);
     SetTimer(nullptr, 0, 5000, nullptr);
     MSG msg;
@@ -385,8 +385,8 @@ static void Sprint(bool inGame) {
     last = down;
     sprinting = m.on && (m.mode == 2 || (m.mode == 1 ? down : toggled));
     if (sprintReleased.exchange(false)) held = 0; // the real key-up also released ours
-    bool direct = vanta::sdk::SprintAvailable();
-    vanta::sdk::SetSprint(sprinting && m.mode != 1 && inGame && !menuOpen);
+    bool direct = vareon::sdk::SprintAvailable();
+    vareon::sdk::SetSprint(sprinting && m.mode != 1 && inGame && !menuOpen);
     if (direct && !held) return; // key presses are only the fallback
     static ULONGLONG at; ULONGLONG now = GetTickCount64();
     bool want = !direct && sprinting && m.mode != 1 && inGame && !menuOpen && Down(forwardKey) && !Down(VK_ESCAPE) && !Down('Q');
@@ -438,7 +438,7 @@ static void DebugScreen(float u) {
     MEMORYSTATUSEX total{sizeof(total)}; GlobalMemoryStatusEx(&total);
     w = (int)io.DisplaySize.x; h = (int)io.DisplaySize.y;
     char left[256], right[512]; SYSTEM_INFO system{}; GetSystemInfo(&system);
-    snprintf(left, 256, "Minecraft %s (Vanta 0.17.0)\n%.0f fps (%.1f ms)", version, io.Framerate, 1000 / io.Framerate);
+    snprintf(left, 256, "Minecraft %s (Vareon 0.17.0)\n%.0f fps (%.1f ms)", version, io.Framerate, 1000 / io.Framerate);
     snprintf(right, 512, "Direct3D 12\nMem: %llu%% %llu/%lluMB\n \nCPU: %lux %s\n \nDisplay: %dx%d\n%s",
         (unsigned long long)(memory.WorkingSetSize * 100 / total.ullTotalPhys), (unsigned long long)(memory.WorkingSetSize >> 20),
         (unsigned long long)(total.ullTotalPhys >> 20), system.dwNumberOfProcessors, cpu, w, h, gpu);
@@ -584,15 +584,15 @@ static void Element(int i, ImVec2 screen, float u, ImVec2& at, ImVec2& size) {
     if (i == 0) snprintf(text, 32, "%.0f FPS", ImGui::GetIO().Framerate);
     if (i == 1) { time_t t = time(nullptr); tm local{}; localtime_s(&local, &t); strftime(text, 32, m.hours24 ? "%H:%M" : "%I:%M %p", &local); }
     if (i == 2) snprintf(text, 32, "%d | %d CPS", cps, rcps);
-    if (i == 11) { float x, y, z; if (vanta::sdk::Position(x, y, z)) snprintf(text, 96, "XYZ: %d, %d, %d", (int)floorf(x), (int)floorf(y + 0.01f), (int)floorf(z)); else snprintf(text, 32, "XYZ: -"); }
+    if (i == 11) { float x, y, z; if (vareon::sdk::Position(x, y, z)) snprintf(text, 96, "XYZ: %d, %d, %d", (int)floorf(x), (int)floorf(y + 0.01f), (int)floorf(z)); else snprintf(text, 32, "XYZ: -"); }
     if (i == 12) {
         float yaw; const char* names[] = {"South (+Z)", "South West", "West (-X)", "North West", "North (-Z)", "North East", "East (+X)", "South East"};
-        snprintf(text, 32, "%s", vanta::sdk::Facing(yaw) ? names[((int)floorf(yaw / 45 + 0.5f) % 8 + 8) % 8] : "Direction: -");
+        snprintf(text, 32, "%s", vareon::sdk::Facing(yaw) ? names[((int)floorf(yaw / 45 + 0.5f) % 8 + 8) % 8] : "Direction: -");
     }
     if (i == 13) { // horizontal distance over the last quarter second
         static float lastX, lastZ, speed; static ULONGLONG at; float x, y, z; ULONGLONG now = GetTickCount64();
         if (now - at >= 250) {
-            if (vanta::sdk::Position(x, y, z)) { float v = now - at < 600 ? hypotf(x - lastX, z - lastZ) * 1000 / (now - at) : 0; speed = v < 200 ? v : 0; lastX = x; lastZ = z; } else speed = 0;
+            if (vareon::sdk::Position(x, y, z)) { float v = now - at < 600 ? hypotf(x - lastX, z - lastZ) * 1000 / (now - at) : 0; speed = v < 200 ? v : 0; lastX = x; lastZ = z; } else speed = 0;
             at = now;
         }
         snprintf(text, 32, "%.1f blocks/s", speed);
@@ -707,11 +707,11 @@ static MouseFn realMouse;
 // Keeping a second running total stops the camera jumping afterwards.
 static bool STDMETHODCALLTYPE OnMouse(IGameInputReading* reading, GameInputMouseState* m) {
     if (!realMouse(reading, m)) return false;
-    static std::mutex lock; static vanta::MouseAxis axes[4]; std::lock_guard<std::mutex> guard(lock);
+    static std::mutex lock; static vareon::MouseAxis axes[4]; std::lock_guard<std::mutex> guard(lock);
     int64_t* value[4] = {&m->positionX, &m->positionY, &m->wheelX, &m->wheelY};
-    bool zoomWheel = !menuOpen && vanta::zoom::TakesWheel();
-    if (zoomWheel && axes[3].started) vanta::zoom::Scrolled(*value[3] - axes[3].last);
-    double speed = vanta::zoom::Sensitivity();
+    bool zoomWheel = !menuOpen && vareon::zoom::TakesWheel();
+    if (zoomWheel && axes[3].started) vareon::zoom::Scrolled(*value[3] - axes[3].last);
+    double speed = vareon::zoom::Sensitivity();
     for (int i = 0; i < 4; ++i) *value[i] = axes[i].Filter(*value[i], menuOpen ? 0 : i < 2 ? speed : zoomWheel ? 0 : 1);
     if (menuOpen || overMusic) m->buttons = static_cast<GameInputMouseButtons>(0);
     return true;
@@ -745,7 +745,7 @@ static LRESULT CALLBACK Proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         if (msg == WM_INPUT) return DefWindowProcW(w, msg, wp, lp);
         if ((msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || msg == WM_KEYDOWN || msg == WM_CHAR) return 0;
     }
-    if (msg == WM_MOUSEWHEEL && vanta::zoom::TakesWheel()) return 0;
+    if (msg == WM_MOUSEWHEEL && vareon::zoom::TakesWheel()) return 0;
     if (overMusic && msg >= WM_LBUTTONDOWN && msg <= WM_MBUTTONDBLCLK) return 0;
     return CallWindowProcW(realProc, w, msg, wp, lp);
 }
@@ -824,7 +824,7 @@ static void Frame(IDXGISwapChain* chain) {
     menuAllowed = inGame || menuOpen;
     if (menuKey.exchange(false) && (menuOpen || inGame)) { menuOpen = !menuOpen; if (menuOpen) { editing = nullptr; tab = 1; search[0] = 0; } else if (hudEditor) CloseEditor(true); else Save(false); }
     if (menuOpen && (Pressed(VK_ESCAPE) || GetForegroundWindow() != game)) { if (hudEditor) CloseEditor(true); menuOpen = false; bindingMenu = false; Save(false); }
-    if (!menuOpen) vanta::hotkeys::Closed();
+    if (!menuOpen) vareon::hotkeys::Closed();
     if (menuOpen) ClipCursor(nullptr);
     ImGuiIO& io = ImGui::GetIO();
     ImVec2 screen{(float)desc.Width, (float)desc.Height};
@@ -835,8 +835,8 @@ static void Frame(IDXGISwapChain* chain) {
     ImGui_ImplDX12_NewFrame(); ImGui::NewFrame();
     float u = screen.y / 900; if (u < 0.8f) u = 0.8f;
     ImGui::GetStyle().FontScaleMain = u;
-    vanta::sdk::SetHideCrosshair(mods[4].on);
-    CountClicks(); Sprint(inGame); SnapLook(inGame); vanta::zoom::Update(inGame && !menuOpen);
+    vareon::sdk::SetHideCrosshair(mods[4].on);
+    CountClicks(); Sprint(inGame); SnapLook(inGame); vareon::zoom::Update(inGame && !menuOpen);
     if (Pressed(VK_F3) && inGame) mods[7].on = !mods[7].on;
     adapterId = device->GetAdapterLuid(); if (menuOpen) overMusic = false;
     if (menuOpen && hudEditor) Editor(screen, u);
@@ -891,7 +891,7 @@ static DWORD WINAPI Run(LPVOID) {
     return 0;
 }
 
-static DWORD WINAPI GameAccess(LPVOID self) { vanta::sdk::Start(static_cast<HMODULE>(self)); return 0; }
+static DWORD WINAPI GameAccess(LPVOID self) { vareon::sdk::Start(static_cast<HMODULE>(self)); return 0; }
 
 BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH)

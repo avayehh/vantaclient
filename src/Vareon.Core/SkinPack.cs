@@ -1,7 +1,7 @@
 using System.Buffers.Binary;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-namespace Vanta.Core;
+namespace Vareon.Core;
 
 public static class SkinPack
 {
@@ -45,10 +45,10 @@ public static class SkinPack
         Json("manifest.json", new { format_version = 1,
             header = new { name = "pack.name", uuid = headerId, version },
             modules = new[] { new { type = "skin_pack", uuid = moduleId, version } } });
-        Json("skins.json", new { serialize_name = "vanta", localization_name = "vanta", skins = kept.Cast<object>().Concat(skins.Select(k => new {
+        Json("skins.json", new { serialize_name = "vareon", localization_name = "vareon", skins = kept.Cast<object>().Concat(skins.Select(k => new {
             localization_name = k.Id, geometry = k.Slim ? "geometry.humanoid.customSlim" : "geometry.humanoid.custom",
             texture = k.Id + ".png", type = "free" })).ToArray() });
-        var lang = "pack.name=Vanta\nskinpack.vanta=Vanta\n" + string.Concat(skins.Select((k, i) => $"skin.vanta.{k.Id}=Vanta skin {i + 1}\n"));
+        var lang = "pack.name=Vareon\nskinpack.vareon=Vareon\n" + string.Concat(skins.Select((k, i) => $"skin.vareon.{k.Id}=Vareon skin {i + 1}\n"));
         Add("texts/en_US.lang", System.Text.Encoding.UTF8.GetBytes(lang));
         Json("texts/languages.json", new[] { "en_US" });
         foreach (var k in skins) Add(k.Id + ".png", File.ReadAllBytes(Path.Combine(folder, k.Id + ".png")));

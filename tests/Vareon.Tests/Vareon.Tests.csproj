@@ -4,6 +4,6 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />
     <PackageReference Include="xunit" Version="2.*" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.*" />
-    <ProjectReference Include="../../src/Vanta.Core/Vanta.Core.csproj" />
+    <ProjectReference Include="../../src/Vareon.Core/Vareon.Core.csproj" />
   </ItemGroup>
 </Project>

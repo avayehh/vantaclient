@@ -1,13 +1,13 @@
 # Third-party notices
 
-Vanta is released under the GNU GPL, version 3 or later. See `LICENSE`.
+Vareon is released under the GNU GPL, version 3 or later. See `LICENSE`.
 
 ## Latite Client (GPL-3.0)
 https://github.com/LatiteClient/Latite, commit e1ecbe7c49659bc2f794ba1b6bc4bcd9cfcc2e4d.
 Copyright the Latite Client contributors.
 Used in `native/versions/*.json` (signatures and offsets) and `native/sdk/sdk.cpp`
 (finding the local player, the command request packet and the game's allocator).
-Rewritten for Vanta in 2026.
+Rewritten for Vareon in 2026.
 
 ## Downloaded by build.cmd, not stored in this repository
 - Dear ImGui 1.92.1, MIT licence, Copyright Omar Cornut

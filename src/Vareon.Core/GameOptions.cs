@@ -1,4 +1,4 @@
-namespace Vanta.Core;
+namespace Vareon.Core;
 
 public static class GameOptions
 {

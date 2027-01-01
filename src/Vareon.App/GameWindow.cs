@@ -1,10 +1,10 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
-using Vanta.Core;
-namespace Vanta.App;
+using Vareon.Core;
+namespace Vareon.App;
 
-// Only ever touches Minecraft.Windows from the selected package, and only loads Vanta.dll
+// Only ever touches Minecraft.Windows from the selected package, and only loads Vareon.dll
 static class GameWindow
 {
     public static async Task<string> PrepareAsync(MinecraftInstall install, bool inject)
@@ -22,16 +22,16 @@ static class GameWindow
         {
             game.Refresh();
             if (game.HasExited) return "Minecraft closed during startup";
-            SetWindowText(game.MainWindowHandle, $"Vanta {typeof(GameWindow).Assembly.GetName().Version!.ToString(3)} ({install.Version})");
+            SetWindowText(game.MainWindowHandle, $"Vareon {typeof(GameWindow).Assembly.GetName().Version!.ToString(3)} ({install.Version})");
             await Task.Delay(1000);
         }
         if (!inject) return "Minecraft is running";
-        var dll = Path.Combine(AppContext.BaseDirectory, "Vanta.dll");
-        if (!File.Exists(dll)) return "Vanta.dll not found in " + AppContext.BaseDirectory;
-        return await Task.Run(() => Load(game.Id, dll)) ? "Vanta loaded. Press Right Shift in a world." : "Vanta failed to load";
+        var dll = Path.Combine(AppContext.BaseDirectory, "Vareon.dll");
+        if (!File.Exists(dll)) return "Vareon.dll not found in " + AppContext.BaseDirectory;
+        return await Task.Run(() => Load(game.Id, dll)) ? "Vareon loaded. Press Right Shift in a world." : "Vareon failed to load";
     }
 
-    // True if the selected Minecraft is already running with Vanta loaded
+    // True if the selected Minecraft is already running with Vareon loaded
     public static bool AlreadyInjected(MinecraftInstall install)
     {
         foreach (var p in Process.GetProcessesByName("Minecraft.Windows"))
@@ -39,7 +39,7 @@ static class GameWindow
             if (Family(p) != install.FamilyName) continue;
             try
             {
-                if (!p.Modules.Cast<ProcessModule>().Any(m => m.ModuleName.Equals("Vanta.dll", StringComparison.OrdinalIgnoreCase))) continue;
+                if (!p.Modules.Cast<ProcessModule>().Any(m => m.ModuleName.Equals("Vareon.dll", StringComparison.OrdinalIgnoreCase))) continue;
                 SetForegroundWindow(p.MainWindowHandle);
                 return true;
             }

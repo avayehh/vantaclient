@@ -1,7 +1,7 @@
-using Vanta.Core;
+using Vareon.Core;
 using Windows.ApplicationModel;
 using Windows.Management.Deployment;
-namespace Vanta.App;
+namespace Vareon.App;
 
 public sealed class MinecraftService
 {

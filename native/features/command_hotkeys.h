@@ -6,7 +6,7 @@
 #include <atomic>
 #include <string>
 
-namespace vanta::hotkeys {
+namespace vareon::hotkeys {
 extern std::atomic<bool> capturing; // the editor is waiting for a key
 
 struct Keys { int menu, snapLook, sprint, sneak, zoom; };

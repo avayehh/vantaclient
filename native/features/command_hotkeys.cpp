@@ -9,7 +9,7 @@
 #include <map>
 #include <mutex>
 
-namespace vanta::hotkeys {
+namespace vareon::hotkeys {
 std::atomic<bool> capturing{false};
 namespace {
 std::mutex lock; // the keyboard hook and the render thread both use what follows
@@ -24,7 +24,7 @@ bool editing; int editIndex = -1; char text[MaxCommand + 1]; Hotkey draft;
 
 std::wstring File() {
     wchar_t root[MAX_PATH]{}; GetEnvironmentVariableW(L"LOCALAPPDATA", root, MAX_PATH);
-    std::wstring dir = std::wstring(root) + L"\\Vanta"; CreateDirectoryW(dir.c_str(), nullptr);
+    std::wstring dir = std::wstring(root) + L"\\Vareon"; CreateDirectoryW(dir.c_str(), nullptr);
     return dir + L"\\hotkeys.txt";
 }
 
@@ -49,7 +49,7 @@ std::string KeyName(int mods, int vk) {
 
 // Keys that may never be a hotkey
 const char* Blocked(int mods, int vk, const Keys& keys) {
-    if (vk == keys.menu) return "That key opens the Vanta menu.";
+    if (vk == keys.menu) return "That key opens the Vareon menu.";
     if (vk == keys.snapLook) return "That key is used by Snap Look.";
     if (vk == keys.zoom) return "That key is used by Zoom.";
     if (vk == VK_F3) return "F3 toggles the debug screen.";

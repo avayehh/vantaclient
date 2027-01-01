@@ -3,13 +3,13 @@ using System.Text.Json;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Imaging;
-using Vanta.Core;
+using Vareon.Core;
 using Windows.Storage.Pickers;
-namespace Vanta.App;
+namespace Vareon.App;
 
 public sealed partial class MainWindow
 {
-    static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Vanta");
+    static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Vareon");
     static string SkinFile => Path.Combine(Data, "skin.png");
     static string Skins => Path.Combine(Data, "skins");
     readonly WriteableBitmap _bitmap = new(240, 380);
@@ -20,7 +20,7 @@ public sealed partial class MainWindow
     readonly WriteableBitmap _capeBitmap = new(240, 380);
     SkinPreview? _cape;
     static string CustomCape => Path.Combine(Data, "cape.png");
-    static string DefaultCape => Path.Combine(AppContext.BaseDirectory, "vanta_cape.png");
+    static string DefaultCape => Path.Combine(AppContext.BaseDirectory, "vareon_cape.png");
 
     void Draw()
     {
@@ -37,7 +37,7 @@ public sealed partial class MainWindow
             _cape = await SkinPreview.LoadAsync(file);
             CapeImage.Source = _capeBitmap;
             EquipCape.Content = _vm.Settings.CapeEquipped ? "Unequip" : "Equip";
-            CapeName.Text = file == CustomCape ? "Custom cape" : "Vanta cape";
+            CapeName.Text = file == CustomCape ? "Custom cape" : "Vareon cape";
             Draw();
         }
         catch (Exception e) { CapeStatus.Text = "Couldn’t load the cape: " + e.Message; }
@@ -101,18 +101,27 @@ public sealed partial class MainWindow
             ? Directory.GetDirectories(users).Select(u => Path.Combine(u, "games", "com.mojang")).Where(Directory.Exists).ToList() : [];
     }
 
-    // Creates the empty Vanta pack on first start, so later skins only need adding
+    // Preserve the player's existing Minecraft skin pack during the rename.
+    static void MigrateLegacySkinPack(string target)
+    {
+        var oldPack = Path.Combine(target, "skin_packs", "Vanta");
+        var newPack = Path.Combine(target, "skin_packs", "Vareon");
+        if (Directory.Exists(oldPack) && !Directory.Exists(newPack)) Directory.Move(oldPack, newPack);
+    }
+
+    // Creates the empty Vareon pack on first start, so later skins only need adding
     void EnsurePack()
     {
         try
         {
             foreach (var target in GameFolders())
             {
-                var pack = Path.Combine(target, "skin_packs", "Vanta");
+                MigrateLegacySkinPack(target);
+                var pack = Path.Combine(target, "skin_packs", "Vareon");
                 if (!Directory.Exists(pack)) SkinPack.Write(pack, Skins, [], 0);
             }
         }
-        catch (Exception e) { SkinStatus.Text = "Couldn’t create the Vanta skin pack: " + e.Message; }
+        catch (Exception e) { SkinStatus.Text = "Couldn’t create the Vareon skin pack: " + e.Message; }
     }
 
     async Task ShowSkinAsync()
@@ -150,7 +159,7 @@ public sealed partial class MainWindow
         catch (Exception ex) { SkinStatus.Text = ex.Message; }
     }
 
-    // Writes the Vanta pack straight into Minecraft's folders; the game is not opened
+    // Writes the Vareon pack straight into Minecraft's folders; the game is not opened
     void AddToPack()
     {
         try
@@ -165,9 +174,13 @@ public sealed partial class MainWindow
             var saved = File.Exists(index) ? JsonSerializer.Deserialize<PackIndex>(File.ReadAllText(index))! : new PackIndex(0, []);
             var skins = saved.Skins.Where(k => k.Id != id).Append(new SkinPack.Skin(id, Slim.IsOn)).ToList();
             var next = new PackIndex(saved.Revision + 1, skins);
-            foreach (var target in targets) SkinPack.Write(Path.Combine(target, "skin_packs", "Vanta"), Skins, skins, next.Revision);
+            foreach (var target in targets)
+            {
+                MigrateLegacySkinPack(target);
+                SkinPack.Write(Path.Combine(target, "skin_packs", "Vareon"), Skins, skins, next.Revision);
+            }
             File.WriteAllText(index, JsonSerializer.Serialize(next));
-            SkinStatus.Text = $"Saved to the Vanta skin pack ({skins.Count} skins). Restart Minecraft, and turn off “Only Allow Trusted Skins” if it doesn’t show.";
+            SkinStatus.Text = $"Saved to the Vareon skin pack ({skins.Count} skins). Restart Minecraft, and turn off “Only Allow Trusted Skins” if it doesn’t show.";
         }
         catch (Exception ex) { SkinStatus.Text = "Couldn’t add the skin: " + ex.Message; }
     }

@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace vanta {
+namespace vareon {
 constexpr int Ctrl = 1, Shift = 2, Alt = 4;
 constexpr size_t MaxCommand = 256;
 

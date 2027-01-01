@@ -1,4 +1,4 @@
-namespace Vanta.Core;
+namespace Vareon.Core;
 
 public sealed record MinecraftInstall(string Edition, string FamilyName, string Version, string PackageVersion, string Folder);
 

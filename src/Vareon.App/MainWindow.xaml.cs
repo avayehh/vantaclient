@@ -2,8 +2,8 @@ using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Vanta.Core;
-namespace Vanta.App;
+using Vareon.Core;
+namespace Vareon.App;
 
 public sealed partial class MainWindow : Window
 {
@@ -116,8 +116,8 @@ public sealed partial class MainWindow : Window
     }
 
     string ClientState() =>
-        !File.Exists(Path.Combine(AppContext.BaseDirectory, "Vanta.dll")) ? "Vanta.dll not built. Run build.cmd."
-        : _vm.Settings.InjectTestDll ? "Vanta client ready" : "Vanta client is turned off in Settings";
+        !File.Exists(Path.Combine(AppContext.BaseDirectory, "Vareon.dll")) ? "Vareon.dll not built. Run build.cmd."
+        : _vm.Settings.InjectTestDll ? "Vareon client ready" : "Vareon client is turned off in Settings";
 
     void OnSelect(object sender, SelectionChangedEventArgs e)
     {
@@ -138,7 +138,7 @@ public sealed partial class MainWindow : Window
     async void OnLaunch(object sender, RoutedEventArgs e)
     {
         if (Selected is not { } install) return;
-        if (GameWindow.AlreadyInjected(install)) { GameDetail.Text = "Minecraft is already running with Vanta"; return; }
+        if (GameWindow.AlreadyInjected(install)) { GameDetail.Text = "Minecraft is already running with Vareon"; return; }
         LaunchButton.IsEnabled = false;
         try
         {
@@ -175,7 +175,7 @@ public sealed partial class MainWindow : Window
     async void LoadNews()
     {
         NewsText.Text = "Loading...";
-        try { NewsText.Text = await NewsClient.GetStringAsync("https://raw.githubusercontent.com/avayehh/vantaclient/main/NEWS.md"); }
+        try { NewsText.Text = await NewsClient.GetStringAsync("https://raw.githubusercontent.com/wintorss/vareonclient/main/NEWS.md"); }
         catch (Exception) { NewsText.Text = "News could not be loaded. Check your connection and try again."; }
     }
 

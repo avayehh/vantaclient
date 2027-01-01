@@ -1,5 +1,5 @@
-using Vanta.Core;
-namespace Vanta.App;
+using Vareon.Core;
+namespace Vareon.App;
 
 public sealed partial class MainWindow
 {
@@ -29,7 +29,7 @@ public sealed partial class MainWindow
                 saved.Remove(file);
             }
             else continue;
-            if (!File.Exists(file + ".vanta-backup")) File.Copy(file, file + ".vanta-backup");
+            if (!File.Exists(file + ".vareon-backup")) File.Copy(file, file + ".vareon-backup");
             File.WriteAllLines(file, lines);
             changed++;
         }

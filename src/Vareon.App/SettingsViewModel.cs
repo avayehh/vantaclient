@@ -1,5 +1,5 @@
-using Vanta.Core;
-namespace Vanta.App;
+using Vareon.Core;
+namespace Vareon.App;
 
 public sealed class SettingsViewModel(SettingsStore store)
 {

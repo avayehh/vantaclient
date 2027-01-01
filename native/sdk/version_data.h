@@ -6,7 +6,7 @@
 #include <map>
 #include <string>
 
-namespace vanta {
+namespace vareon {
 inline std::map<std::string, std::string> ParseVersionData(const std::string& json) {
     std::map<std::string, std::string> out;
     size_t i = 0;

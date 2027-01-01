@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <cstring>
 
-namespace vanta {
+namespace vareon {
 struct GameString {
     union { char local[16]; char* large; };
     size_t size, capacity;

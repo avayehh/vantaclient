@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Input;
 using Windows.Storage.Pickers;
-namespace Vanta.App;
+namespace Vareon.App;
 
 public sealed partial class MainWindow
 {
@@ -19,7 +19,7 @@ public sealed partial class MainWindow
         var scan = MapVirtualKey((uint)key, 4);
         var name = new System.Text.StringBuilder(64);
         GetKeyNameText((int)((scan & 0xFF) << 16) | ((scan & 0xE000) != 0 ? 1 << 24 : 0), name, 64);
-        MenuKey.Content = "Open Vanta menu: " + name;
+        MenuKey.Content = "Open Vareon menu: " + name;
     }
 
     void OnBindKey(object sender, RoutedEventArgs e) { _binding = true; MenuKey.Content = "Press a key (Esc cancels)"; }
@@ -36,7 +36,7 @@ public sealed partial class MainWindow
         ShowKey(key);
     }
 
-    // Hides the game's own crosshair with a resource pack while Vanta's crosshair is on
+    // Hides the game's own crosshair with a resource pack while Vareon's crosshair is on
     string ApplyCrosshair()
     {
         try
@@ -52,7 +52,7 @@ public sealed partial class MainWindow
                 if (hide)
                     foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
                     {
-                        var target = Path.Combine(folder, "resource_packs", "VantaNoCrosshair", Path.GetRelativePath(source, file));
+                        var target = Path.Combine(folder, "resource_packs", "VareonNoCrosshair", Path.GetRelativePath(source, file));
                         Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                         File.Copy(file, target, true);
                     }
@@ -74,8 +74,8 @@ public sealed partial class MainWindow
     {
         try
         {
-            var picker = Picker(new FileSavePicker { SuggestedFileName = "vanta-config" });
-            picker.FileTypeChoices.Add("Vanta configuration", [".zip"]);
+            var picker = Picker(new FileSavePicker { SuggestedFileName = "vareon-config" });
+            picker.FileTypeChoices.Add("Vareon configuration", [".zip"]);
             if (await picker.PickSaveFileAsync() is not { } file) return;
             File.Delete(file.Path);
             ZipFile.CreateFromDirectory(Data, file.Path);
@@ -92,7 +92,7 @@ public sealed partial class MainWindow
             picker.FileTypeFilter.Add(".zip");
             if (await picker.PickSingleFileAsync() is not { } file) return;
             ZipFile.ExtractToDirectory(file.Path, Data, true);
-            Status.Text = "Imported. Close and reopen Vanta to load it.";
+            Status.Text = "Imported. Close and reopen Vareon to load it.";
         }
         catch (Exception ex) { Status.Text = ex.Message; }
     }
@@ -104,7 +104,7 @@ public sealed partial class MainWindow
         {
             foreach (var name in new[] { "settings.json", "settings.json.bak", "client-v2.cfg", "menu-key.txt", "hotkeys.txt", "zoom.txt", "coords.txt", "hud-extra.txt", "crosshair-on.txt" })
                 if (File.Exists(Path.Combine(Data, name))) File.Move(Path.Combine(Data, name), Path.Combine(Data, name + ".old"), true);
-            Status.Text = "Reset. Close and reopen Vanta.";
+            Status.Text = "Reset. Close and reopen Vareon.";
         }
         catch (Exception ex) { Status.Text = ex.Message; }
     }
