@@ -12,6 +12,7 @@
 #define far
 #define interface struct
 #include "../../native/features/hotkey_rules.h"
+#include "../../native/features/zoom_math.h"
 #include "../../native/sdk/game_string.h"
 #include "../../native/sdk/pattern.h"
 #include "../../native/sdk/version_data.h"
@@ -41,9 +42,10 @@ int main() {
     std::ifstream file("../../native/versions/1.26.71.1.json"); std::stringstream content; content << file.rdbuf();
     auto v = ParseVersionData(content.str());
     CHECK(v["version"] == "1.26.71.1");
-    for (const char* name : {"MinecraftGame::_update", "MinecraftPackets::createPacket", "operatorNew"}) CHECK(!ParsePattern(v[name]).empty());
+    for (const char* name : {"MinecraftGame::_update", "MinecraftPackets::createPacket", "operatorNew", "LevelRenderer::renderLevel"}) CHECK(!ParsePattern(v[name]).empty());
     for (const char* name : {"MinecraftGame::clientInstances", "ClientInstance::getLocalPlayer", "Player::packetSender",
-             "PacketSender::sendToServer", "CommandRequestPacket::command", "CommandRequestPacket::originType", "CommandRequestPacket::internalSource"}) {
+             "PacketSender::sendToServer", "CommandRequestPacket::command", "CommandRequestPacket::originType", "CommandRequestPacket::internalSource",
+             "LevelRenderer::player", "LevelRendererPlayer::fovX", "LevelRendererPlayer::fovY"}) {
         uint32_t n; CHECK(ParseNumber(v[name], n));
     }
     uint32_t n; CHECK(ParseNumber("0x838", n) && n == 0x838); CHECK(!ParseNumber("", n)); CHECK(!ParseNumber("12x", n)); CHECK(!ParseNumber("-1", n));
@@ -74,6 +76,18 @@ int main() {
     CHECK(MatchHotkey(all, Shift, 'G', Shift) == 0); // sneaking doesn't block a plain hotkey
     CHECK(MatchHotkey(all, Alt, 'G', Ctrl | Shift) == -1); CHECK(MatchHotkey(all, 0, 'H', 0) == -1);
     CHECK(FindHotkey(all, Ctrl, 'G', 1) == -1);
+
+    CHECK(ClampZoom(0) == MinZoom); CHECK(ClampZoom(NAN) == MinZoom); CHECK(ClampZoom(99) == MaxZoom);
+    CHECK(ScrollZoom(4, 1) > 4 && ScrollZoom(4, -1) < 4 && ScrollZoom(4, 0) == 4 && ScrollZoom(MaxZoom, 5) == MaxZoom);
+    float z = 1; for (int i = 0; i < 120; ++i) z = Ease(z, 4, 1 / 120.f); CHECK(z == 4);
+    CHECK(Ease(1, 4, 0) == 1); CHECK(Ease(1, 4, 10) == 4);
+
+    MouseAxis axis;
+    CHECK(axis.Filter(1000, 1) == 1000); CHECK(axis.Filter(1100, 1) == 1100);
+    CHECK(axis.Filter(1200, 0) == 1100); CHECK(axis.Filter(1210, 1) == 1110); // frozen, then no jump
+    CHECK(axis.Filter(1250, 0.25) == 1120); CHECK(axis.Filter(1250, 0.25) == 1120);
+    CHECK(axis.Filter(1210, 0.25) == 1110); CHECK(axis.Filter(1250, 0.25) == 1120); // re-reading an older report
+    MouseAxis fine; fine.Filter(0, 1); for (int i = 1; i <= 100; ++i) fine.Filter(i, 0.1); CHECK(fine.Filter(100, 0.1) == 10);
 
     std::printf(failures ? "%d failed\n" : "All tests passed\n", failures);
     return failures != 0;

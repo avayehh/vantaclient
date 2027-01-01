@@ -9,7 +9,7 @@
 namespace vanta::hotkeys {
 extern std::atomic<bool> capturing; // the editor is waiting for a key
 
-struct Keys { int menu, snapLook, sprint, sneak; };
+struct Keys { int menu, snapLook, sprint, sneak, zoom; };
 
 void Load();
 bool& Enabled();

@@ -25,6 +25,8 @@
 #include "imgui_impl_dx12.h"
 #include "sdk/sdk.h"
 #include "features/command_hotkeys.h"
+#include "features/zoom.h"
+#include "features/zoom_math.h"
 
 using PresentFn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, UINT, UINT);
 using Present1Fn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain1*, UINT, UINT, const DXGI_PRESENT_PARAMETERS*);
@@ -47,8 +49,8 @@ static HWND game; static WNDPROC realProc;
 struct Place { float x, y, scale = 1, opacity = 0.25f; };
 static int layout = 0;
 struct Module { const char* name; const char* category; bool on = false, pinned = false; bool background = true, hours24 = true, artwork = true, progress = true, buttons = true, wasd = true, space = true, mouse = true, showState = true; int mode = 0; Place places[3]{}; Place& p() { return places[layout]; } const Place& p() const { return places[layout]; } };
-static Module mods[] = {{"FPS Counter","HUD"},{"Clock","HUD"},{"CPS Counter","Input"},{"Keystrokes","Input"},{"Crosshair","Visual"},{"Music Display","HUD"},{"Toggle Sprint","Input"},{"Debug Screen","HUD"},{"Snap Look","Input"},{"Command Hotkeys","Input"}};
-static vanta::hotkeys::Keys HotkeyKeys() { return {menuVk, mods[8].on ? snapKey : 0, sprintKey, sneakKey}; }
+static Module mods[] = {{"FPS Counter","HUD"},{"Clock","HUD"},{"CPS Counter","Input"},{"Keystrokes","Input"},{"Crosshair","Visual"},{"Music Display","HUD"},{"Toggle Sprint","Input"},{"Debug Screen","HUD"},{"Snap Look","Input"},{"Command Hotkeys","Input"},{"Zoom","Visual"}};
+static vanta::hotkeys::Keys HotkeyKeys() { return {menuVk, mods[8].on ? snapKey : 0, sprintKey, sneakKey, mods[10].on ? vanta::zoom::Key() : 0}; }
 
 static const Place defaults[8] = {{0.01f,0.02f},{0.01f,0.09f},{0.01f,0.16f},{0.01f,0.95f},{0.5f,0.5f},{0.99f,0.02f},{0.01f,0.23f},{0.01f,0.35f}};
 static bool hudEditor, snap = true; static int grid = 16, selected = -1; static Place backup[8][3];
@@ -145,6 +147,7 @@ static void Card(Module& m, ImVec2 a, float u) {
     if (Hit("toggle", at(286, 16), {40 * u, 20 * u})) {
         m.on = !m.on;
         if (&m == &mods[9]) { vanta::hotkeys::Enabled() = m.on; vanta::hotkeys::SaveEnabled(); }
+        if (&m == &mods[10]) { vanta::zoom::Enabled() = m.on; vanta::zoom::Save(); }
     }
     d->AddRectFilled(at(286, 16), at(326, 36), m.on ? IM_COL32_WHITE : IM_COL32(80,80,80,255), 10 * u);
     d->AddCircleFilled(at(m.on ? 316.f : 296.f, 26), 7 * u, m.on ? IM_COL32(20,20,20,255) : IM_COL32_WHITE);
@@ -180,6 +183,11 @@ static void Settings(Module& m) {
     ImGui::SameLine(); ImGui::TextUnformatted(m.name); ImGui::Separator();
     if (&m == &mods[4]) { CrosshairEditor(m); return; }
     if (&m == &mods[9]) { vanta::hotkeys::Editor(HotkeyKeys()); m.on = vanta::hotkeys::Enabled(); return; }
+    if (&m == &mods[10]) {
+        int key = vanta::zoom::Key();
+        const char* warning = key == menuVk ? "The menu key can't also zoom." : mods[8].on && key == snapKey ? "Snap Look uses this key too." : nullptr;
+        vanta::zoom::Settings(warning); m.on = vanta::zoom::Enabled(); return;
+    }
     ImGui::Checkbox("Enabled", &m.on);
     if (&m == &mods[8]) {
         static bool binding;
@@ -210,7 +218,7 @@ static int tab = 1; static char search[32] = "";
 static void Menu(ImVec2 screen, float u) {
     const char* tabs[] = {"Quick Access","All","Visual","HUD","Input"};
     ImGui::SetNextWindowPos({screen.x / 2, screen.y / 2}, ImGuiCond_Always, {0.5f, 0.5f});
-    ImGui::SetNextWindowSize({736 * u, 420 * u});
+    ImGui::SetNextWindowSize({736 * u, 480 * u});
     ImGui::Begin("Vanta", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
     if (editing) { Settings(*editing); ImGui::End(); return; }
     for (int i = 0; i < 5; ++i) {
@@ -345,7 +353,7 @@ static void ReadBindings() {
 }
 
 static DWORD WINAPI Keyboard(LPVOID) {
-    ReadBindings(); ReadMenuKey(); vanta::hotkeys::Load(); mods[9].on = vanta::hotkeys::Enabled();
+    ReadBindings(); ReadMenuKey(); vanta::hotkeys::Load(); mods[9].on = vanta::hotkeys::Enabled(); vanta::zoom::Load(); mods[10].on = vanta::zoom::Enabled();
     HHOOK hook = SetWindowsHookExW(WH_KEYBOARD_LL, Keys, GetModuleHandleW(nullptr), 0);
     SetTimer(nullptr, 0, 5000, nullptr);
     MSG msg;
@@ -412,7 +420,7 @@ static void DebugScreen(float u) {
     MEMORYSTATUSEX total{sizeof(total)}; GlobalMemoryStatusEx(&total);
     w = (int)io.DisplaySize.x; h = (int)io.DisplaySize.y;
     char left[256], right[512]; SYSTEM_INFO system{}; GetSystemInfo(&system);
-    snprintf(left, 256, "Minecraft %s (Vanta 0.16.0)\n%.0f fps (%.1f ms)", version, io.Framerate, 1000 / io.Framerate);
+    snprintf(left, 256, "Minecraft %s (Vanta 0.17.0)\n%.0f fps (%.1f ms)", version, io.Framerate, 1000 / io.Framerate);
     snprintf(right, 512, "Direct3D 12\nMem: %llu%% %llu/%lluMB\n \nCPU: %lux %s\n \nDisplay: %dx%d\n%s",
         (unsigned long long)(memory.WorkingSetSize * 100 / total.ullTotalPhys), (unsigned long long)(memory.WorkingSetSize >> 20),
         (unsigned long long)(total.ullTotalPhys >> 20), system.dwNumberOfProcessors, cpu, w, h, gpu);
@@ -663,15 +671,16 @@ using namespace GameInput::v2;
 using MouseFn = bool(STDMETHODCALLTYPE*)(IGameInputReading*, GameInputMouseState*);
 static MouseFn realMouse;
 
-// While the menu is open the game sees a still mouse. The offset stops the camera jumping on close.
+// While the menu is open the game sees a still mouse, and while zoomed a slower one.
+// Keeping a second running total stops the camera jumping afterwards.
 static bool STDMETHODCALLTYPE OnMouse(IGameInputReading* reading, GameInputMouseState* m) {
     if (!realMouse(reading, m)) return false;
-    static std::mutex lock; static int64_t offset[4], shown[4]; std::lock_guard<std::mutex> guard(lock);
+    static std::mutex lock; static vanta::MouseAxis axes[4]; std::lock_guard<std::mutex> guard(lock);
     int64_t* value[4] = {&m->positionX, &m->positionY, &m->wheelX, &m->wheelY};
-    for (int i = 0; i < 4; ++i) {
-        if (menuOpen) offset[i] = *value[i] - shown[i];
-        *value[i] -= offset[i]; shown[i] = *value[i];
-    }
+    bool zoomWheel = !menuOpen && vanta::zoom::TakesWheel();
+    if (zoomWheel && axes[3].started) vanta::zoom::Scrolled(*value[3] - axes[3].last);
+    double speed = vanta::zoom::Sensitivity();
+    for (int i = 0; i < 4; ++i) *value[i] = axes[i].Filter(*value[i], menuOpen ? 0 : i < 2 ? speed : zoomWheel ? 0 : 1);
     if (menuOpen || overMusic) m->buttons = static_cast<GameInputMouseButtons>(0);
     return true;
 }
@@ -704,6 +713,7 @@ static LRESULT CALLBACK Proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         if (msg == WM_INPUT) return DefWindowProcW(w, msg, wp, lp);
         if ((msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || msg == WM_KEYDOWN || msg == WM_CHAR) return 0;
     }
+    if (msg == WM_MOUSEWHEEL && vanta::zoom::TakesWheel()) return 0;
     if (overMusic && msg >= WM_LBUTTONDOWN && msg <= WM_MBUTTONDBLCLK) return 0;
     return CallWindowProcW(realProc, w, msg, wp, lp);
 }
@@ -793,7 +803,7 @@ static void Frame(IDXGISwapChain* chain) {
     ImGui_ImplDX12_NewFrame(); ImGui::NewFrame();
     float u = screen.y / 900; if (u < 0.8f) u = 0.8f;
     ImGui::GetStyle().FontScaleMain = u;
-    CountClicks(); Sprint(inGame); SnapLook(inGame);
+    CountClicks(); Sprint(inGame); SnapLook(inGame); vanta::zoom::Update(inGame && !menuOpen);
     if (Pressed(VK_F3) && inGame) mods[7].on = !mods[7].on;
     adapterId = device->GetAdapterLuid(); if (menuOpen) overMusic = false;
     if (menuOpen && hudEditor) Editor(screen, u);

@@ -100,7 +100,7 @@ public sealed partial class MainWindow
     {
         try
         {
-            foreach (var name in new[] { "settings.json", "settings.json.bak", "client-v2.cfg", "menu-key.txt", "hotkeys.txt", "crosshair-on.txt" })
+            foreach (var name in new[] { "settings.json", "settings.json.bak", "client-v2.cfg", "menu-key.txt", "hotkeys.txt", "zoom.txt", "crosshair-on.txt" })
                 if (File.Exists(Path.Combine(Data, name))) File.Move(Path.Combine(Data, name), Path.Combine(Data, name + ".old"), true);
             Status.Text = "Reset. Close and reopen Vanta.";
         }

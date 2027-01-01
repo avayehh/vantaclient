@@ -8,8 +8,12 @@ Finish the launcher before other client features. No cheats or unfair advantages
 - `native/Vanta.cpp` in-game menu, HUD and input
 - `native/sdk` game access: signature scan, version data, hook, command sending
 - `native/versions` one data file per Minecraft version
-- `native/features` command hotkeys
+- `native/features` command hotkeys, zoom
 - User data: `%LOCALAPPDATA%\Vanta` (`vanta.log` lists each signature result)
+
+## 0.17.0
+- Zoom (Visual > Zoom), stored in `zoom.txt`; its hook loads separately from commands
+- Menu is taller to fit the new module
 
 ## 0.16.0
 - Command hotkeys (Input > Command Hotkeys), stored in `hotkeys.txt`
@@ -18,15 +22,14 @@ Finish the launcher before other client features. No cheats or unfair advantages
 - Launcher: custom data folder now used, accurate status text, reset covers new files
 - Build output and downloaded packages removed from the repository
 
-## Not yet verified
-Nothing native has been built with MSVC or run in Minecraft. Signatures and offsets come from
-Latite and have not been checked against the game. The launcher changes have not been built.
+## Verification
+0.16.0: the user reported that it worked. 0.17.0 has not been built with MSVC or run in game.
+Signatures and offsets come from Latite.
 
 ## Next
-1. User test of 0.16.0
-2. Zoom
-3. Sprint and crosshair fixes through the SDK (replace the key taps and the resource pack)
-4. Snap Look through the SDK, static cape, cloth cape investigation
+1. User test of 0.17.0
+2. Sprint and crosshair fixes through the SDK (replace the key taps and the resource pack)
+3. Snap Look through the SDK, static cape, cloth cape investigation
 Later: Microsoft account sign-in and a news feed in the launcher.
 
 Known, not fixed: the client waits for the GPU every frame; only the mouse is hidden from the

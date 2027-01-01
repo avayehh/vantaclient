@@ -12,4 +12,9 @@ void Start(HMODULE self);
 bool CommandsAvailable();
 std::string Status(); // plain text for the menu
 void SendCommand(const std::string& command); // thread safe; runs on the game's thread
+
+// Camera. Works or fails separately from commands.
+bool ZoomAvailable();
+std::string ZoomStatus();
+void SetZoom(float factor, bool smooth); // 1 is the game's own view
 }

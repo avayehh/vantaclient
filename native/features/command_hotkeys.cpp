@@ -51,6 +51,7 @@ std::string KeyName(int mods, int vk) {
 const char* Blocked(int mods, int vk, const Keys& keys) {
     if (vk == keys.menu) return "That key opens the Vanta menu.";
     if (vk == keys.snapLook) return "That key is used by Snap Look.";
+    if (vk == keys.zoom) return "That key is used by Zoom.";
     if (vk == VK_F3) return "F3 toggles the debug screen.";
     if ((mods & Alt) && (vk == VK_F4 || vk == VK_TAB)) return "Windows uses that combination.";
     return nullptr;
