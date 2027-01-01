@@ -21,7 +21,7 @@
 #include <fstream>
 #include <sstream>
 
-using namespace vanta;
+using namespace vareon;
 static int failures;
 #define CHECK(x) do { if (!(x)) { std::printf("FAIL line %d: %s\n", __LINE__, #x); ++failures; } } while (0)
 

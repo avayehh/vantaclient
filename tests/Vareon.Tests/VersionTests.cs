@@ -1,4 +1,4 @@
-using Vanta.Core;
+using Vareon.Core;
 using Xunit;
 
 public class VersionTests
