@@ -1,15 +1,15 @@
-# Vanta development notes
+# Vareon development notes
 
 Target: Minecraft Bedrock 1.26.71.1. Continue the existing project; don't rebuild it.
-Finish the launcher before other client features. No cheats or unfair advantages.
+Finish the launcher before other client features. No cheats or unfair advareonges.
 
 ## Layout
-- `src/Vanta.App` launcher and injector (WinUI 3), `src/Vanta.Core` its logic
-- `native/Vanta.cpp` in-game menu, HUD and input
+- `src/Vareon.App` launcher and injector (WinUI 3), `src/Vareon.Core` its logic
+- `native/Vareon.cpp` in-game menu, HUD and input
 - `native/sdk` game access: signature scan, version data, hook, command sending
 - `native/versions` one data file per Minecraft version
 - `native/features` command hotkeys, zoom
-- User data: `%LOCALAPPDATA%\Vanta` (`vanta.log` lists each signature result)
+- User data: `%LOCALAPPDATA%\Vareon` (`vareon.log` lists each signature result)
 
 ## 0.17.0
 - Zoom (Visual > Zoom), stored in `zoom.txt`; its hook loads separately from commands
