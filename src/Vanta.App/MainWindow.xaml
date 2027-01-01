@@ -17,6 +17,7 @@
         <SelectorBarItem Text="Versions" Tag="Versions"/>
         <SelectorBarItem Text="Skin Changer" Tag="Skin Changer"/>
         <SelectorBarItem Text="Cosmetics" Tag="Cosmetics"/>
+        <SelectorBarItem Text="News" Tag="News"/>
       </SelectorBar>
     </Grid>
     <Grid x:Name="Play" Grid.Row="2" Padding="24" RowSpacing="16">
@@ -65,6 +66,9 @@
       <TextBlock Text="Preview only for now: capes don’t appear in game yet." FontSize="12" HorizontalAlignment="Center" Foreground="{StaticResource Muted}"/>
       <TextBlock x:Name="CapeStatus" HorizontalAlignment="Center" Foreground="{StaticResource Muted}"/>
     </StackPanel>
+    <ScrollViewer x:Name="NewsPage" Grid.Row="2" Padding="24" Visibility="Collapsed">
+      <TextBlock x:Name="NewsText" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
+    </ScrollViewer>
     <ScrollViewer x:Name="SettingsPage" Grid.Row="2" Padding="24" Visibility="Collapsed">
       <StackPanel MaxWidth="560" Spacing="16">
         <TextBlock Text="Launcher settings" FontSize="20" FontWeight="SemiBold"/>

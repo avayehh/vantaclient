@@ -169,6 +169,16 @@ public sealed partial class MainWindow : Window
         Show("Settings");
     }
 
+    static readonly System.Net.Http.HttpClient NewsClient = new() { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 100_000 };
+
+    // Plain text from NEWS.md on the main branch, fetched each time the page opens
+    async void LoadNews()
+    {
+        NewsText.Text = "Loading...";
+        try { NewsText.Text = await NewsClient.GetStringAsync("https://raw.githubusercontent.com/avayehh/vantaclient/main/NEWS.md"); }
+        catch (Exception) { NewsText.Text = "News could not be loaded. Check your connection and try again."; }
+    }
+
     void Show(string page)
     {
         if (CosmeticsPage is null || SkinsPage is null || Play is null || VersionsPage is null || SettingsPage is null || Pending is null) return; // XAML still loading
@@ -177,6 +187,8 @@ public sealed partial class MainWindow : Window
         VersionsPage.Visibility = page == "Versions" ? Visibility.Visible : Visibility.Collapsed;
         SkinsPage.Visibility = page == "Skin Changer" ? Visibility.Visible : Visibility.Collapsed;
         CosmeticsPage.Visibility = page == "Cosmetics" ? Visibility.Visible : Visibility.Collapsed;
+        NewsPage.Visibility = page == "News" ? Visibility.Visible : Visibility.Collapsed;
+        if (page == "News") LoadNews();
         Pending.Visibility = page is "Cosmetics" or "Skin Changer" or "Play" or "Versions" or "Settings" ? Visibility.Collapsed : Visibility.Visible;
         Pending.Text = page + " isn’t built yet";
     }
