@@ -1,7 +1,7 @@
 # Vareon development notes
 
 Target: Minecraft Bedrock 1.26.71.1. Continue the existing project; don't rebuild it.
-Finish the launcher before other client features. No cheats or unfair advareonges.
+Finish the launcher before other client features. No cheats or unfair advantages.
 
 ## Layout
 - `src/Vareon.App` launcher and injector (WinUI 3), `src/Vareon.Core` its logic
