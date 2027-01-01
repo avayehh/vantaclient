@@ -7,7 +7,7 @@
 
 namespace vanta {
 struct GameString {
-    union { char small[16]; char* large; };
+    union { char local[16]; char* large; };
     size_t size, capacity;
 
     bool Empty() const { return size == 0 && capacity == 15; }
@@ -16,7 +16,7 @@ struct GameString {
     template <class Allocate> bool Assign(const char* text, size_t length, Allocate allocate) {
         // at 4096 bytes MSVC switches to a different allocation scheme, so stay well below it
         if (!Empty() || length > 1024) return false;
-        if (length <= 15) { memcpy(small, text, length); small[length] = 0; }
+        if (length <= 15) { memcpy(local, text, length); local[length] = 0; }
         else {
             char* memory = static_cast<char*>(allocate(length + 1));
             if (!memory) return false;

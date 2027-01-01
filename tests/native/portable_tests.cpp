@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Tests for the parts of the client that don't need Windows. From this folder:
 //   g++ -std=c++20 portable_tests.cpp -o tests && ./tests     (or cl /std:c++20 /EHsc portable_tests.cpp)
+// Windows headers define these as macros, so the client's headers must not use them as names
+#include <cstring>
+#include <string>
+#include <vector>
+#include <map>
+#define small char
+#define hyper long long
+#define near
+#define far
+#define interface struct
 #include "../../native/features/hotkey_rules.h"
 #include "../../native/sdk/game_string.h"
 #include "../../native/sdk/pattern.h"
@@ -41,7 +51,7 @@ int main() {
     int allocations = 0;
     auto allocate = [&](size_t size) { ++allocations; return std::malloc(size); };
     GameString s{}; s.capacity = 15;
-    CHECK(s.Assign("/time set day", 13, allocate) && allocations == 0 && s.size == 13 && !std::strcmp(s.small, "/time set day"));
+    CHECK(s.Assign("/time set day", 13, allocate) && allocations == 0 && s.size == 13 && !std::strcmp(s.local, "/time set day"));
     CHECK(!s.Assign("/x", 2, allocate)); // not empty any more
     GameString l{}; l.capacity = 15;
     CHECK(l.Assign("/gamemode creative", 18, allocate) && allocations == 1 && l.capacity == 18 && !std::strcmp(l.large, "/gamemode creative"));
