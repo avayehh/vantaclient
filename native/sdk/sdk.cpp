@@ -173,7 +173,7 @@ void* OnRenderLevel(void* levelRenderer, void* b, void* c, void* d) {
     return result;
 }
 
-bool Hook(const uint8_t* at, void* replacement, UpdateFn& original) {
+template <class Fn> bool Hook(const uint8_t* at, void* replacement, Fn& original) {
     auto target = const_cast<uint8_t*>(at);
     return MH_CreateHook(target, replacement, reinterpret_cast<void**>(&original)) == MH_OK && MH_EnableHook(target) == MH_OK;
 }
