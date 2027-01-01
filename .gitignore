@@ -1,0 +1,10 @@
+bin/
+obj/
+native/*.obj
+native/*.dll
+native/*.lib
+native/*.exp
+native/*.zip
+native/imgui-*/
+native/gameinput/
+native/minhook-*/

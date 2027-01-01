@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>0.15.0</Version>
+    <Version>0.16.0</Version>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <Platforms>x64</Platforms><RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <UseWinUI>true</UseWinUI><WindowsPackageType>None</WindowsPackageType>
@@ -13,6 +13,7 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.*" />
     <ProjectReference Include="../Vanta.Core/Vanta.Core.csproj" />
     <None Include="../../native/Vanta.dll" Link="Vanta.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../native/Vanta.dll')" />
+    <None Include="../../native/versions/*.json" LinkBase="versions" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../assets/cosmetics/vanta_cape.png" Link="vanta_cape.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../assets/nocross/**" LinkBase="nocross" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

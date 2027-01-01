@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Game access for features. Features use this and never touch signatures or offsets themselves.
+#pragma once
+#include <windows.h>
+#include <string>
+
+namespace vanta::sdk {
+// Reads the data file for the running Minecraft version and installs what it can.
+// Slow (scans the game), so call it from its own thread.
+void Start(HMODULE self);
+
+bool CommandsAvailable();
+std::string Status(); // plain text for the menu
+void SendCommand(const std::string& command); // thread safe; runs on the game's thread
+}

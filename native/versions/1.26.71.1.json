@@ -1,0 +1,18 @@
+{
+  "version": "1.26.71.1",
+  "source": "Latite (GPL-3.0), commit e1ecbe7c49659bc2f794ba1b6bc4bcd9cfcc2e4d",
+  "signatures": {
+    "MinecraftGame::_update": "E8 ? ? ? ? 90 48 8B 8F ? ? ? ? BA ? ? ? ? E8 ? ? ? ? 90 48 8B 9F",
+    "MinecraftPackets::createPacket": "56 48 83 EC ? 48 89 CE 81 FA",
+    "operatorNew": "56 48 83 EC ? 48 89 CE 48 8B 0D ? ? ? ? 48 8B 01"
+  },
+  "offsets": {
+    "MinecraftGame::clientInstances": "0x9F8",
+    "ClientInstance::getLocalPlayer": "0xD",
+    "Player::packetSender": "0x838",
+    "PacketSender::sendToServer": "4",
+    "CommandRequestPacket::command": "0x30",
+    "CommandRequestPacket::originType": "0x50",
+    "CommandRequestPacket::internalSource": "0x94"
+  }
+}
