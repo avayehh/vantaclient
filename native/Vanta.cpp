@@ -49,7 +49,7 @@ static HWND game; static WNDPROC realProc;
 struct Place { float x, y, scale = 1, opacity = 0.25f; };
 static int layout = 0;
 struct Module { const char* name; const char* category; bool on = false, pinned = false; bool background = true, hours24 = true, artwork = true, progress = true, buttons = true, wasd = true, space = true, mouse = true, showState = true; int mode = 0; Place places[3]{}; Place& p() { return places[layout]; } const Place& p() const { return places[layout]; } };
-static Module mods[] = {{"FPS Counter","HUD"},{"Clock","HUD"},{"CPS Counter","Input"},{"Keystrokes","Input"},{"Crosshair","Visual"},{"Music Display","HUD"},{"Toggle Sprint","Input"},{"Debug Screen","HUD"},{"Snap Look","Input"},{"Command Hotkeys","Input"},{"Zoom","Visual"}};
+static Module mods[] = {{"FPS Counter","HUD"},{"Clock","HUD"},{"CPS Counter","Input"},{"Keystrokes","Input"},{"Crosshair","Visual"},{"Music Display","HUD"},{"Toggle Sprint","Input"},{"Debug Screen","HUD"},{"Snap Look","Input"},{"Command Hotkeys","Input"},{"Zoom","Visual"},{"Coordinates","HUD"}};
 static vanta::hotkeys::Keys HotkeyKeys() { return {menuVk, mods[8].on ? snapKey : 0, sprintKey, sneakKey, mods[10].on ? vanta::zoom::Key() : 0}; }
 
 static const Place defaults[8] = {{0.01f,0.02f},{0.01f,0.09f},{0.01f,0.16f},{0.01f,0.95f},{0.5f,0.5f},{0.99f,0.02f},{0.01f,0.23f},{0.01f,0.35f}};
@@ -59,6 +59,23 @@ static std::wstring VantaFile(const wchar_t* name) {
     std::wstring dir = std::wstring(root) + L"\\Vanta"; CreateDirectoryW(dir.c_str(), nullptr); return dir + L"\\" + name;
 }
 static void WriteNumber(const wchar_t* name, int value) { FILE* f = nullptr; if (!_wfopen_s(&f, VantaFile(name).c_str(), L"w") && f) { fprintf(f, "%d", value); fclose(f); } }
+// Coordinates keep their own file, so the main config format is untouched
+static void CoordsFile(bool load) {
+    FILE* f = nullptr; if (_wfopen_s(&f, VantaFile(L"coords.txt").c_str(), load ? L"r" : L"w") || !f) return;
+    Module& m = mods[11]; Place& p = m.p(); int on = m.on, back = m.background;
+    if (!load) fprintf(f, "%d %d %f %f %f %f", on, back, p.x, p.y, p.scale, p.opacity);
+    else { Place q; if (fscanf_s(f, "%d %d %f %f %f %f", &on, &back, &q.x, &q.y, &q.scale, &q.opacity) == 6) { m.on = on; m.background = back; p = q; } }
+    fclose(f);
+}
+static void Coordinates(float u) {
+    Module& m = mods[11]; float x, y, z; if (!m.on || !vanta::sdk::Position(x, y, z)) return;
+    char text[96]; snprintf(text, sizeof(text), "XYZ: %d, %d, %d", (int)floorf(x), (int)floorf(y + 0.01f), (int)floorf(z));
+    float size = 18 * m.p().scale * u; ImVec2 screen = ImGui::GetIO().DisplaySize, area = ImGui::GetFont()->CalcTextSizeA(size, 10000, 0, text);
+    ImVec2 at{m.p().x * (screen.x - area.x), m.p().y * (screen.y - area.y)};
+    ImDrawList* d = ImGui::GetBackgroundDrawList();
+    if (m.background) d->AddRectFilled({at.x - 4, at.y - 2}, {at.x + area.x + 4, at.y + area.y + 2}, IM_COL32(0,0,0,(int)(255 * m.p().opacity)));
+    d->AddText(ImGui::GetFont(), size, at, IM_COL32_WHITE, text);
+}
 static void ReadMenuKey() {
     FILE* f = nullptr; if (_wfopen_s(&f, VantaFile(L"menu-key.txt").c_str(), L"r") || !f) return;
     int k = 0; if (fscanf_s(f, "%d", &k) == 1 && k > 0 && k < 256 && k != VK_ESCAPE) menuVk = k; fclose(f);
@@ -213,7 +230,8 @@ static void Settings(Module& m) {
     if (&m == &mods[6]) { ImGui::Combo("Mode", &m.mode, "Toggle (tap sprint key)\0Hold (normal sprint)\0Always sprint\0"); ImGui::Checkbox("Show state", &m.showState);
         char name[64] = "unknown"; GetKeyNameTextA(MapVirtualKeyA(sprintKey, MAPVK_VK_TO_VSC) << 16, name, 64);
         ImGui::Text("Your sprint key: %s", name); }
-    if (ImGui::Button("Reset to defaults")) { m.p().scale = 1; m.p().opacity = 0.25f; m.background = m.hours24 = m.artwork = m.progress = m.buttons = m.wasd = m.space = m.mouse = m.showState = true; m.mode = 0; }
+    if (&m == &mods[11]) { ImGui::SliderFloat("Horizontal", &m.p().x, 0, 1); ImGui::SliderFloat("Vertical", &m.p().y, 0, 1); }
+    if (ImGui::Button("Reset to defaults")) { if (&m == &mods[11]) { m.p().x = 0.01f; m.p().y = 0.45f; } m.p().scale = 1; m.p().opacity = 0.25f; m.background = m.hours24 = m.artwork = m.progress = m.buttons = m.wasd = m.space = m.mouse = m.showState = true; m.mode = 0; }
 }
 
 static int tab = 1; static char search[32] = "";
@@ -355,7 +373,7 @@ static void ReadBindings() {
 }
 
 static DWORD WINAPI Keyboard(LPVOID) {
-    ReadBindings(); ReadMenuKey(); vanta::hotkeys::Load(); mods[9].on = vanta::hotkeys::Enabled(); vanta::zoom::Load(); mods[10].on = vanta::zoom::Enabled();
+    ReadBindings(); ReadMenuKey(); vanta::hotkeys::Load(); mods[9].on = vanta::hotkeys::Enabled(); vanta::zoom::Load(); mods[10].on = vanta::zoom::Enabled(); mods[11].p().x = 0.01f; mods[11].p().y = 0.45f; CoordsFile(true);
     HHOOK hook = SetWindowsHookExW(WH_KEYBOARD_LL, Keys, GetModuleHandleW(nullptr), 0);
     SetTimer(nullptr, 0, 5000, nullptr);
     MSG msg;
@@ -809,6 +827,8 @@ static void Frame(IDXGISwapChain* chain) {
     float u = screen.y / 900; if (u < 0.8f) u = 0.8f;
     ImGui::GetStyle().FontScaleMain = u;
     vanta::sdk::SetHideCrosshair(mods[4].on);
+    static bool wasOpen; if (wasOpen && !menuOpen) CoordsFile(false); wasOpen = menuOpen;
+    if (inGame) Coordinates(u);
     CountClicks(); Sprint(inGame); SnapLook(inGame); vanta::zoom::Update(inGame && !menuOpen);
     if (Pressed(VK_F3) && inGame) mods[7].on = !mods[7].on;
     adapterId = device->GetAdapterLuid(); if (menuOpen) overMusic = false;

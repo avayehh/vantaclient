@@ -24,5 +24,6 @@ void SetHideHand(bool hide); // false leaves the game's own option
 
 bool SprintAvailable();
 void SetHideCrosshair(bool hide);
+bool Position(float& x, float& y, float& z); // the player's feet; false when not known
 void SetSprint(bool sprint); // false leaves the player's own input
 }

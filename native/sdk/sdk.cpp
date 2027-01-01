@@ -122,8 +122,30 @@ const char* SendGuarded(void* game, const std::string& command) {
 using UpdateFn = void* (*)(void*, void*, void*, void*);
 UpdateFn realUpdate;
 
+std::atomic<uint32_t> stateVector{0};
+std::atomic<float> posX, posY, posZ;
+std::atomic<ULONGLONG> posAt{0};
+
+void ReadPosition(void* game) {
+    if (!stateVector) return;
+    __try {
+        auto* clients = &At<std::map<uint8_t, ClientEntry>>(game, layout.clients);
+        if (clients->size() > 4) return;
+        void* client = nullptr;
+        auto& all = *clients;
+        for (auto& entry : all) if (entry.first == 0) client = entry.second.instance.get();
+        if (!client) return;
+        void* player = Virtual<void*>(client, layout.getLocalPlayer);
+        if (!player) return;
+        const float* p = At<float*>(player, stateVector);
+        if (!p || !(p[0] > -4e7f && p[0] < 4e7f && p[1] > -1e5f && p[1] < 1e5f && p[2] > -4e7f && p[2] < 4e7f)) return;
+        posX = p[0]; posY = p[1] - 1.62f; posZ = p[2]; posAt = GetTickCount64(); // stored at eye height
+    } __except (EXCEPTION_EXECUTE_HANDLER) { stateVector = 0; }
+}
+
 void* OnUpdate(void* game, void* b, void* c, void* d) {
     void* result = realUpdate(game, b, c, d);
+    if (ready) ReadPosition(game);
     std::string command;
     {
         std::lock_guard<std::mutex> g(lock);
@@ -292,6 +314,7 @@ void Start(HMODULE self) {
     StartHand(data);
     StartSprint(data);
     StartCursor(data);
+    uint32_t offset = 0; if (ParseNumber(data["Actor::stateVector"], offset)) stateVector = offset;
 }
 
 bool CommandsAvailable() { return ready; }
@@ -301,6 +324,10 @@ bool HideHandAvailable() { return handReady; }
 void SetHideHand(bool hide) { hideHand = hide; }
 bool SprintAvailable() { return sprintReady; }
 void SetSprint(bool sprint) { wantSprint = sprint; }
+bool Position(float& x, float& y, float& z) {
+    if (GetTickCount64() - posAt > 500) return false;
+    x = posX; y = posY; z = posZ; return true;
+}
 void SetHideCrosshair(bool hide) { hideCursor = hide; }
 std::string ZoomStatus() { std::lock_guard<std::mutex> g(lock); return zoomStatus; }
 void SetZoom(float factor, bool smooth) { zoomSmooth = smooth; zoomTarget = factor; }
