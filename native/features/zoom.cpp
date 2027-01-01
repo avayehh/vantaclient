@@ -9,7 +9,7 @@
 
 namespace vanta::zoom {
 namespace {
-bool enabled = true, scroll = true, smooth = true, slow = true;
+bool enabled = true, scroll = true, smooth = true, slow = true, hand = false;
 std::atomic<int> key{'C'};
 int mode = 0; // 0 hold, 1 toggle
 float amount = 4;
@@ -28,8 +28,9 @@ std::wstring File() {
 
 void Load() {
     FILE* f = nullptr; if (_wfopen_s(&f, File().c_str(), L"r") || !f) return;
-    int on, k, m, sc, sm, sl; float a;
-    if (fscanf_s(f, "%d %d %d %f %d %d %d", &on, &k, &m, &a, &sc, &sm, &sl) == 7) {
+    int on, k, m, sc, sm, sl, hh = 0; float a;
+    if (fscanf_s(f, "%d %d %d %f %d %d %d %d", &on, &k, &m, &a, &sc, &sm, &sl, &hh) >= 7) { // older files have 7
+        hand = hh != 0;
         enabled = on != 0; if (k >= 'A' && k <= 'Z') key = k; mode = m == 1; amount = ClampZoom(a);
         scroll = sc != 0; smooth = sm != 0; slow = sl != 0;
     }
@@ -38,7 +39,7 @@ void Load() {
 
 void Save() {
     FILE* f = nullptr; if (_wfopen_s(&f, File().c_str(), L"w") || !f) return;
-    fprintf(f, "%d %d %d %f %d %d %d\n", (int)enabled, key.load(), mode, amount, (int)scroll, (int)smooth, (int)slow);
+    fprintf(f, "%d %d %d %f %d %d %d %d\n", (int)enabled, key.load(), mode, amount, (int)scroll, (int)smooth, (int)slow, (int)hand);
     fclose(f);
 }
 
@@ -65,6 +66,7 @@ bool Update(bool canZoom) {
     takesWheel = now && scroll;
     sensitivity = now && slow ? 1.0 / live : 1.0;
     sdk::SetZoom(now ? live : 1.0f, smooth);
+    sdk::SetHideHand(now && hand);
     return now;
 }
 
@@ -87,8 +89,10 @@ void Settings(const char* keyWarning) {
     changed |= ImGui::Checkbox("Scroll to adjust while zoomed", &scroll);
     changed |= ImGui::Checkbox("Smooth", &smooth);
     changed |= ImGui::Checkbox("Lower sensitivity while zoomed", &slow);
+    changed |= ImGui::Checkbox("Hide hand and held item while zoomed", &hand);
+    if (!sdk::HideHandAvailable()) ImGui::TextWrapped("Hiding the hand is unavailable (see vanta.log).");
     if (ImGui::Button("Reset to defaults")) { // stays enabled or disabled
-        key = 'C'; mode = 0; amount = live = 4; scroll = smooth = slow = true; binding = false; changed = true;
+        key = 'C'; mode = 0; amount = live = 4; scroll = smooth = slow = true; hand = false; binding = false; changed = true;
     }
     amount = ClampZoom(amount);
     if (changed) Save();

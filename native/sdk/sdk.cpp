@@ -26,6 +26,9 @@ std::string status = "Starting...", zoomStatus = "Starting...";
 std::deque<std::pair<std::string, ULONGLONG>> pending;
 std::atomic<bool> ready{false}, zoomReady{false}, zoomSmooth{true};
 std::atomic<float> zoomTarget{1.0f};
+std::atomic<bool> handReady{false}, hideHand{false};
+bool (*realGetHideHand)(void*);
+bool OnGetHideHand(void* options) { bool own = realGetHideHand(options); return hideHand || own; }
 struct CameraLayout { uint32_t player, fovX, fovY; } camera;
 
 struct Layout { uint32_t clients, getLocalPlayer, packetSender, sendToServer, command, originType, internalSource; } layout;
@@ -208,6 +211,13 @@ void StartCamera(Data& data) {
     SetZoomStatus("Ready");
 }
 
+// Options::getHideHand, from Latite
+void StartHand(Data& data) {
+    const uint8_t* at = Find("Options::getHideHand", data["Options::getHideHand"], [](const uint8_t* m) { return m; });
+    if (at && Hook(at, reinterpret_cast<void*>(&OnGetHideHand), realGetHideHand)) handReady = true;
+    else Log("Hide hand: unavailable");
+}
+
 void Unavailable(const std::string& why) { SetStatus(why); SetZoomStatus(why); }
 }
 
@@ -226,11 +236,14 @@ void Start(HMODULE self) {
     if (MH_Initialize() != MH_OK) { Unavailable("Unavailable: could not start the hook manager"); return; }
     StartCommands(data);
     StartCamera(data);
+    StartHand(data);
 }
 
 bool CommandsAvailable() { return ready; }
 std::string Status() { std::lock_guard<std::mutex> g(lock); return status; }
 bool ZoomAvailable() { return zoomReady; }
+bool HideHandAvailable() { return handReady; }
+void SetHideHand(bool hide) { hideHand = hide; }
 std::string ZoomStatus() { std::lock_guard<std::mutex> g(lock); return zoomStatus; }
 void SetZoom(float factor, bool smooth) { zoomSmooth = smooth; zoomTarget = factor; }
 
