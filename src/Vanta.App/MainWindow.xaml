@@ -29,7 +29,7 @@
         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="360"/><ColumnDefinition/></Grid.ColumnDefinitions>
         <StackPanel VerticalAlignment="Center" Spacing="4">
           <TextBlock x:Name="GameText"/>
-          <TextBlock x:Name="GameDetail" Text="Vanta client not installed" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Muted}"/>
+          <TextBlock x:Name="GameDetail" Text="" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Muted}"/>
         </StackPanel>
         <Button Grid.Column="1" x:Name="LaunchButton" Content="Launch Minecraft" IsEnabled="False" Click="OnLaunch" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Height="56" FontSize="20" FontWeight="SemiBold"/>
         <TextBlock Grid.Column="2" Text="No news yet" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
@@ -68,14 +68,14 @@
     <ScrollViewer x:Name="SettingsPage" Grid.Row="2" Padding="24" Visibility="Collapsed">
       <StackPanel MaxWidth="560" Spacing="16">
         <TextBlock Text="Launcher settings" FontSize="20" FontWeight="SemiBold"/>
-        <TextBlock Text="Minimize and close apply at launch. The other options are saved but not used yet." Foreground="{StaticResource Muted}"/>
-        <TextBox x:Name="GameDir" Header="Custom Minecraft directory"/>
+        <TextBlock Text="Changes are saved as you make them. Launch arguments aren’t used yet." Foreground="{StaticResource Muted}"/>
+        <TextBox x:Name="GameDir" Header="Custom Minecraft data folder (com.mojang)"/>
         <ToggleSwitch x:Name="Minimize" Header="Minimize after launch"/>
         <ToggleSwitch x:Name="CloseAfter" Header="Close launcher after launch"/>
         <Button x:Name="MenuKey" Click="OnBindKey" PreviewKeyDown="OnKey"/>
         <ToggleSwitch x:Name="Inject" Header="Load Vanta in game"/>
         <ToggleSwitch x:Name="Uncap" Header="Uncap FPS (turns off VSync and the frame limit)"/>
-        <TextBox x:Name="Args" Header="Launch arguments"/>
+        <TextBox x:Name="Args" Header="Launch arguments (not used yet)"/>
         <TextBlock x:Name="Status" TextWrapping="Wrap"/>
         <ToggleSwitch x:Name="Discord" Header="Discord Rich Presence"/>
         <TextBox x:Name="DiscordId" Header="Discord application ID"/>

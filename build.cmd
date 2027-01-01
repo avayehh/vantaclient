@@ -20,12 +20,17 @@ if not exist "imgui-%V%" (
   tar -xf imgui.zip
 )
 set "I=imgui-%V%"
+if not exist "minhook-1.3.4" (
+  curl -L -o minhook.zip https://github.com/TsudaKageyu/minhook/archive/refs/tags/v1.3.4.zip
+  tar -xf minhook.zip
+)
+set "M=minhook-1.3.4"
 if not exist gameinput (
   curl -L -o gameinput.zip https://www.nuget.org/api/v2/package/Microsoft.GameInput/2.0.26100.5334
   mkdir gameinput
   tar -xf gameinput.zip -C gameinput
 )
-cl /nologo /LD /MT /EHsc /O2 /std:c++20 /I%I% /I%I%\backends /Igameinput\native\include Vanta.cpp %I%\imgui.cpp %I%\imgui_draw.cpp %I%\imgui_tables.cpp %I%\imgui_widgets.cpp %I%\backends\imgui_impl_dx12.cpp user32.lib d3d12.lib dxgi.lib d3dcompiler.lib windowsapp.lib gameinput\native\lib\x64\GameInput.lib /Fe:Vanta.dll
+cl /nologo /LD /MT /EHsc /O2 /std:c++20 /I%I% /I%I%\backends /Igameinput\native\include /I%M%\include Vanta.cpp sdk\sdk.cpp features\command_hotkeys.cpp features\zoom.cpp %M%\src\hook.c %M%\src\buffer.c %M%\src\trampoline.c %M%\src\hde\hde64.c %I%\imgui.cpp %I%\imgui_draw.cpp %I%\imgui_tables.cpp %I%\imgui_widgets.cpp %I%\backends\imgui_impl_dx12.cpp user32.lib advapi32.lib d3d12.lib dxgi.lib d3dcompiler.lib windowsapp.lib gameinput\native\lib\x64\GameInput.lib /Fe:Vanta.dll
 if errorlevel 1 goto failed
 popd
 dotnet run --project src/Vanta.App -p:Platform=x64

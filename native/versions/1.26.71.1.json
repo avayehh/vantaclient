@@ -1,0 +1,22 @@
+{
+  "version": "1.26.71.1",
+  "source": "Latite (GPL-3.0), commit e1ecbe7c49659bc2f794ba1b6bc4bcd9cfcc2e4d",
+  "signatures": {
+    "MinecraftGame::_update": "E8 ? ? ? ? 90 48 8B 8F ? ? ? ? BA ? ? ? ? E8 ? ? ? ? 90 48 8B 9F",
+    "MinecraftPackets::createPacket": "56 48 83 EC ? 48 89 CE 81 FA",
+    "operatorNew": "56 48 83 EC ? 48 89 CE 48 8B 0D ? ? ? ? 48 8B 01",
+    "LevelRenderer::renderLevel": "55 41 57 41 56 41 54 56 57 53 48 81 EC ? ? ? ? 48 8D AC 24 ? ? ? ? 44 0F 29 9D ? ? ? ? 44 0F 29 95 ? ? ? ? 66 44 0F 7F 8D"
+  },
+  "offsets": {
+    "MinecraftGame::clientInstances": "0x9F8",
+    "ClientInstance::getLocalPlayer": "0xD",
+    "Player::packetSender": "0x838",
+    "PacketSender::sendToServer": "4",
+    "CommandRequestPacket::command": "0x30",
+    "CommandRequestPacket::originType": "0x50",
+    "CommandRequestPacket::internalSource": "0x94",
+    "LevelRenderer::player": "0x488",
+    "LevelRendererPlayer::fovX": "0xF58",
+    "LevelRendererPlayer::fovY": "0xF6C"
+  }
+}

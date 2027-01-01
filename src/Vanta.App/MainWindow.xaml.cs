@@ -111,9 +111,13 @@ public sealed partial class MainWindow : Window
     void ShowSelected()
     {
         GameText.Text = Selected is { } i ? $"{i.Edition} {i.Version}" : "Minecraft not found";
-        GameDetail.Text = "Vanta client not installed";
+        GameDetail.Text = ClientState();
         LaunchButton.IsEnabled = Selected is not null;
     }
+
+    string ClientState() =>
+        !File.Exists(Path.Combine(AppContext.BaseDirectory, "Vanta.dll")) ? "Vanta.dll not built. Run build.cmd."
+        : _vm.Settings.InjectTestDll ? "Vanta client ready" : "Vanta client is turned off in Settings";
 
     void OnSelect(object sender, SelectionChangedEventArgs e)
     {
@@ -187,6 +191,9 @@ public sealed partial class MainWindow : Window
         s.CloseAfterLaunch = CloseAfter.IsOn;
         s.FpsUncap = Uncap.IsOn;
         s.InjectTestDll = Inject.IsOn;
+        if (LaunchButton.IsEnabled) GameDetail.Text = ClientState(); // not while a launch is in progress
         Status.Text = _vm.Save();
+        if (s.GameDirectory != "" && !IsDataFolder(s.GameDirectory))
+            Status.Text += ". That folder has no minecraftpe folder inside, so the default is used.";
     }
 }

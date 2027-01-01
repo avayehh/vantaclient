@@ -90,8 +90,12 @@ public sealed partial class MainWindow
     }
     void OnDragEnd(object sender, PointerRoutedEventArgs e) { _drag = null; ((UIElement)sender).ReleasePointerCapture(e.Pointer); }
 
-    static List<string> GameFolders()
+    static bool IsDataFolder(string folder) => folder != "" && Directory.Exists(Path.Combine(folder, "minecraftpe"));
+
+    // The custom data folder from Settings when it is valid, otherwise every user's own folder
+    List<string> GameFolders()
     {
+        if (IsDataFolder(_vm.Settings.GameDirectory)) return [_vm.Settings.GameDirectory];
         var users = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Minecraft Bedrock", "Users");
         return Directory.Exists(users)
             ? Directory.GetDirectories(users).Select(u => Path.Combine(u, "games", "com.mojang")).Where(Directory.Exists).ToList() : [];

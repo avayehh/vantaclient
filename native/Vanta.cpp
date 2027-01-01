@@ -1,4 +1,5 @@
 // Vanta in-game client (DirectX 12): mod menu and HUD
+// SPDX-License-Identifier: GPL-3.0-or-later
 #include <windows.h>
 #include <d3d12.h>
 #include <dxgi1_4.h>
@@ -22,6 +23,10 @@
 #include <string>
 #include "imgui.h"
 #include "imgui_impl_dx12.h"
+#include "sdk/sdk.h"
+#include "features/command_hotkeys.h"
+#include "features/zoom.h"
+#include "features/zoom_math.h"
 
 using PresentFn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain*, UINT, UINT);
 using Present1Fn = HRESULT(STDMETHODCALLTYPE*)(IDXGISwapChain1*, UINT, UINT, const DXGI_PRESENT_PARAMETERS*);
@@ -37,13 +42,15 @@ static const int CROSS[15] = {0,0,0,128,128,128,128,8184,128,128,128,128,0,0,0};
 static int crossSaved[15] = {0,0,0,128,128,128,128,8184,128,128,128,128,0,0,0};
 static float crossColor[4] = {1, 1, 1, 1};
 static ImDrawList* layer; static ImFont* mono; static int snapKey = 'X', snapMode = 2;
-static std::atomic<int> sprintKey{VK_LCONTROL}, forwardKey{'W'};
+static std::atomic<int> sprintKey{VK_LCONTROL}, forwardKey{'W'}, sneakKey{VK_LSHIFT};
+static std::mutex typedLock; static std::wstring typed; // characters for the menu's text boxes
 static HWND game; static WNDPROC realProc;
 
 struct Place { float x, y, scale = 1, opacity = 0.25f; };
 static int layout = 0;
 struct Module { const char* name; const char* category; bool on = false, pinned = false; bool background = true, hours24 = true, artwork = true, progress = true, buttons = true, wasd = true, space = true, mouse = true, showState = true; int mode = 0; Place places[3]{}; Place& p() { return places[layout]; } const Place& p() const { return places[layout]; } };
-static Module mods[] = {{"FPS Counter","HUD"},{"Clock","HUD"},{"CPS Counter","Input"},{"Keystrokes","Input"},{"Crosshair","Visual"},{"Music Display","HUD"},{"Toggle Sprint","Input"},{"Debug Screen","HUD"},{"Snap Look","Input"}};
+static Module mods[] = {{"FPS Counter","HUD"},{"Clock","HUD"},{"CPS Counter","Input"},{"Keystrokes","Input"},{"Crosshair","Visual"},{"Music Display","HUD"},{"Toggle Sprint","Input"},{"Debug Screen","HUD"},{"Snap Look","Input"},{"Command Hotkeys","Input"},{"Zoom","Visual"}};
+static vanta::hotkeys::Keys HotkeyKeys() { return {menuVk, mods[8].on ? snapKey : 0, sprintKey, sneakKey, mods[10].on ? vanta::zoom::Key() : 0}; }
 
 static const Place defaults[8] = {{0.01f,0.02f},{0.01f,0.09f},{0.01f,0.16f},{0.01f,0.95f},{0.5f,0.5f},{0.99f,0.02f},{0.01f,0.23f},{0.01f,0.35f}};
 static bool hudEditor, snap = true; static int grid = 16, selected = -1; static Place backup[8][3];
@@ -69,11 +76,16 @@ static void Input(ImGuiIO& io, float width, float height) {
     POINT p{}; RECT r{}; GetCursorPos(&p); ScreenToClient(game, &p); GetClientRect(game, &r);
     if (r.right && r.bottom) io.AddMousePosEvent(p.x * width / r.right, p.y * height / r.bottom);
     io.AddMouseButtonEvent(0, Down(VK_LBUTTON)); io.AddMouseButtonEvent(1, Down(VK_RBUTTON));
-    for (int key = '0'; key <= '9'; ++key) if (Pressed(key) && menuOpen) io.AddInputCharacter(key);
-    io.AddKeyEvent(ImGuiKey_Enter, Down(VK_RETURN));
-    for (int k = 'A'; k <= 'Z'; ++k) if (Pressed(k) && menuOpen) io.AddInputCharacter(k + 32);
-    if (Pressed(VK_SPACE) && menuOpen) io.AddInputCharacter(' ');
-    io.AddKeyEvent(ImGuiKey_Backspace, Down(VK_BACK));
+    {
+        std::lock_guard<std::mutex> g(typedLock);
+        for (wchar_t c : typed) io.AddInputCharacterUTF16(c);
+        typed.clear();
+    }
+    io.AddKeyEvent(ImGuiMod_Ctrl, Down(VK_CONTROL)); io.AddKeyEvent(ImGuiMod_Shift, Down(VK_SHIFT));
+    const std::pair<int, ImGuiKey> edits[] = {{VK_RETURN, ImGuiKey_Enter}, {VK_BACK, ImGuiKey_Backspace}, {VK_DELETE, ImGuiKey_Delete},
+        {VK_LEFT, ImGuiKey_LeftArrow}, {VK_RIGHT, ImGuiKey_RightArrow}, {VK_HOME, ImGuiKey_Home}, {VK_END, ImGuiKey_End},
+        {'A', ImGuiKey_A}, {'C', ImGuiKey_C}, {'V', ImGuiKey_V}, {'X', ImGuiKey_X}};
+    for (auto& [vk, key] : edits) io.AddKeyEvent(key, menuOpen && Down(vk));
 }
 
 static bool Hit(const char* id, ImVec2 at, ImVec2 size) { ImGui::SetCursorScreenPos(at); return ImGui::InvisibleButton(id, size); }
@@ -132,7 +144,11 @@ static void Card(Module& m, ImVec2 a, float u) {
     d->AddCircle(at(258, 26), 6 * u, IM_COL32(205,205,205,255), 0, 3 * u);
     for (int i = 0; i < 8; ++i) { float x = cosf(i * 0.785f), y = sinf(i * 0.785f);
         d->AddLine(at(258 + 7 * x, 26 + 7 * y), at(258 + 10 * x, 26 + 10 * y), IM_COL32(205,205,205,255), 2.5f * u); }
-    if (Hit("toggle", at(286, 16), {40 * u, 20 * u})) m.on = !m.on;
+    if (Hit("toggle", at(286, 16), {40 * u, 20 * u})) {
+        m.on = !m.on;
+        if (&m == &mods[9]) { vanta::hotkeys::Enabled() = m.on; vanta::hotkeys::SaveEnabled(); }
+        if (&m == &mods[10]) { vanta::zoom::Enabled() = m.on; vanta::zoom::Save(); }
+    }
     d->AddRectFilled(at(286, 16), at(326, 36), m.on ? IM_COL32_WHITE : IM_COL32(80,80,80,255), 10 * u);
     d->AddCircleFilled(at(m.on ? 316.f : 296.f, 26), 7 * u, m.on ? IM_COL32(20,20,20,255) : IM_COL32_WHITE);
     ImGui::PopID();
@@ -163,9 +179,15 @@ static void CrosshairEditor(Module& m) {
 }
 
 static void Settings(Module& m) {
-    if (ImGui::Button("< Back")) editing = nullptr;
+    if (ImGui::Button("< Back")) { editing = nullptr; vanta::hotkeys::Closed(); }
     ImGui::SameLine(); ImGui::TextUnformatted(m.name); ImGui::Separator();
     if (&m == &mods[4]) { CrosshairEditor(m); return; }
+    if (&m == &mods[9]) { vanta::hotkeys::Editor(HotkeyKeys()); m.on = vanta::hotkeys::Enabled(); return; }
+    if (&m == &mods[10]) {
+        int key = vanta::zoom::Key();
+        const char* warning = key == menuVk ? "The menu key can't also zoom." : mods[8].on && key == snapKey ? "Snap Look uses this key too." : nullptr;
+        vanta::zoom::Settings(warning); m.on = vanta::zoom::Enabled(); return;
+    }
     ImGui::Checkbox("Enabled", &m.on);
     if (&m == &mods[8]) {
         static bool binding;
@@ -196,7 +218,7 @@ static int tab = 1; static char search[32] = "";
 static void Menu(ImVec2 screen, float u) {
     const char* tabs[] = {"Quick Access","All","Visual","HUD","Input"};
     ImGui::SetNextWindowPos({screen.x / 2, screen.y / 2}, ImGuiCond_Always, {0.5f, 0.5f});
-    ImGui::SetNextWindowSize({736 * u, 420 * u});
+    ImGui::SetNextWindowSize({736 * u, 480 * u});
     ImGui::Begin("Vanta", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
     if (editing) { Settings(*editing); ImGui::End(); return; }
     for (int i = 0; i < 5; ++i) {
@@ -252,6 +274,36 @@ static void CountClicks() {
 LUID adapterId{};
 static std::atomic<bool> sprintDown{false}, sprintReleased{false};
 
+static int Modifiers() {
+    return (Down(VK_CONTROL) ? vanta::Ctrl : 0) | (Down(VK_SHIFT) ? vanta::Shift : 0) | (Down(VK_MENU) ? vanta::Alt : 0);
+}
+
+// Turns a key press into text using the game window's keyboard layout
+static void Type(const KBDLLHOOKSTRUCT& k) {
+    BYTE state[256]{};
+    for (int vk : {VK_SHIFT, VK_LSHIFT, VK_RSHIFT, VK_CONTROL, VK_LCONTROL, VK_RCONTROL, VK_MENU, VK_LMENU, VK_RMENU})
+        if (Down(vk)) state[vk] = 0x80;
+    if (GetKeyState(VK_CAPITAL) & 1) state[VK_CAPITAL] = 1;
+    wchar_t out[8]; // flag 4 leaves the system's dead-key state alone
+    int n = ToUnicodeEx(k.vkCode, k.scanCode, state, out, 8, 4, GetKeyboardLayout(GetWindowThreadProcessId(game, nullptr)));
+    std::lock_guard<std::mutex> g(typedLock);
+    for (int i = 0; i < n; ++i) if (out[i] >= 32 && out[i] != 127) typed += out[i];
+}
+
+// Returns true when a command hotkey used the key, so the game must not see it
+static bool HotkeyEvent(const KBDLLHOOKSTRUCT& k) {
+    static bool held[256], swallowed[256];
+    int vk = (int)k.vkCode; if (vk <= 0 || vk > 255) return false;
+    if (k.flags & LLKHF_UP) { held[vk] = false; bool eat = swallowed[vk]; swallowed[vk] = false; return eat; }
+    bool repeat = held[vk]; held[vk] = true;
+    if (repeat) return swallowed[vk];
+    if (vanta::IsModifierKey(vk) || GetForegroundWindow() != game) return false;
+    if (vanta::hotkeys::capturing && menuOpen) { vanta::hotkeys::Capture(vk, Modifiers()); return swallowed[vk] = true; }
+    if (menuOpen) { Type(k); return false; }
+    if (InGame() && vanta::hotkeys::Press(vk, Modifiers(), HotkeyKeys())) return swallowed[vk] = true;
+    return false;
+}
+
 // Sees only whether the sprint key is physically pressed; Vanta's own key presses are ignored
 static LRESULT CALLBACK Keys(int code, WPARAM wp, LPARAM lp) {
     auto* k = reinterpret_cast<KBDLLHOOKSTRUCT*>(lp);
@@ -262,6 +314,7 @@ static LRESULT CALLBACK Keys(int code, WPARAM wp, LPARAM lp) {
             if (!up && !shift) menuKey = true;
             shift = !up; return 1;
         }
+        if (HotkeyEvent(*k)) return 1;
         if ((int)k->vkCode == perspectiveKey) { if (!up && !perspective && menuAllowed) view = (view + 1) % 3; perspective = !up; }
     }
     if (code == HC_ACTION && !(k->flags & LLKHF_INJECTED) && (int)k->vkCode == sprintKey) {
@@ -284,9 +337,14 @@ static void ReadBindings() {
     FILE* file = nullptr; if (newest.empty() || _wfopen_s(&file, newest.c_str(), L"r") || !file) return;
     auto map = [](int k) { return k == VK_CONTROL ? VK_LCONTROL : k == VK_SHIFT ? VK_LSHIFT : k == VK_MENU ? VK_LMENU : k; };
     char line[512]; static bool viewRead;
+    vanta::hotkeys::ClearGameBindings();
     while (fgets(line, sizeof(line), file)) {
         if (!viewRead) if (const char* v = strstr(line, "game_thirdperson:")) { int n = atoi(v + 17); if (n >= 0 && n < 3) view = n; }
         if (!strstr(line, "keyboard_type_0_")) continue;
+        if (const char* name = strstr(line, "key.")) if (const char* value = strchr(name, ':')) {
+            int k = atoi(value + 1); if (k > 0 && k < 256) vanta::hotkeys::SetGameBinding(map(k), std::string(name + 4, value));
+        }
+        if (const char* v = strstr(line, "key.sneak:")) { int k = atoi(v + 10); if (k > 0 && k < 256) sneakKey = map(k); }
         if (const char* v = strstr(line, "key.sprint:")) { int k = atoi(v + 11); if (k > 0 && k < 256) sprintKey = map(k); }
         if (const char* v = strstr(line, "key.togglePerspective:")) { int k = atoi(v + 22); if (k > 0 && k < 256) perspectiveKey = k; }
         if (const char* v = strstr(line, "key.forward:")) { int k = atoi(v + 12); if (k > 0 && k < 256) forwardKey = map(k); }
@@ -295,7 +353,7 @@ static void ReadBindings() {
 }
 
 static DWORD WINAPI Keyboard(LPVOID) {
-    ReadBindings(); ReadMenuKey();
+    ReadBindings(); ReadMenuKey(); vanta::hotkeys::Load(); mods[9].on = vanta::hotkeys::Enabled(); vanta::zoom::Load(); mods[10].on = vanta::zoom::Enabled();
     HHOOK hook = SetWindowsHookExW(WH_KEYBOARD_LL, Keys, GetModuleHandleW(nullptr), 0);
     SetTimer(nullptr, 0, 5000, nullptr);
     MSG msg;
@@ -362,7 +420,7 @@ static void DebugScreen(float u) {
     MEMORYSTATUSEX total{sizeof(total)}; GlobalMemoryStatusEx(&total);
     w = (int)io.DisplaySize.x; h = (int)io.DisplaySize.y;
     char left[256], right[512]; SYSTEM_INFO system{}; GetSystemInfo(&system);
-    snprintf(left, 256, "Minecraft %s (Vanta 0.15.0)\n%.0f fps (%.1f ms)", version, io.Framerate, 1000 / io.Framerate);
+    snprintf(left, 256, "Minecraft %s (Vanta 0.17.0)\n%.0f fps (%.1f ms)", version, io.Framerate, 1000 / io.Framerate);
     snprintf(right, 512, "Direct3D 12\nMem: %llu%% %llu/%lluMB\n \nCPU: %lux %s\n \nDisplay: %dx%d\n%s",
         (unsigned long long)(memory.WorkingSetSize * 100 / total.ullTotalPhys), (unsigned long long)(memory.WorkingSetSize >> 20),
         (unsigned long long)(total.ullTotalPhys >> 20), system.dwNumberOfProcessors, cpu, w, h, gpu);
@@ -613,15 +671,16 @@ using namespace GameInput::v2;
 using MouseFn = bool(STDMETHODCALLTYPE*)(IGameInputReading*, GameInputMouseState*);
 static MouseFn realMouse;
 
-// While the menu is open the game sees a still mouse. The offset stops the camera jumping on close.
+// While the menu is open the game sees a still mouse, and while zoomed a slower one.
+// Keeping a second running total stops the camera jumping afterwards.
 static bool STDMETHODCALLTYPE OnMouse(IGameInputReading* reading, GameInputMouseState* m) {
     if (!realMouse(reading, m)) return false;
-    static std::mutex lock; static int64_t offset[4], shown[4]; std::lock_guard<std::mutex> guard(lock);
+    static std::mutex lock; static vanta::MouseAxis axes[4]; std::lock_guard<std::mutex> guard(lock);
     int64_t* value[4] = {&m->positionX, &m->positionY, &m->wheelX, &m->wheelY};
-    for (int i = 0; i < 4; ++i) {
-        if (menuOpen) offset[i] = *value[i] - shown[i];
-        *value[i] -= offset[i]; shown[i] = *value[i];
-    }
+    bool zoomWheel = !menuOpen && vanta::zoom::TakesWheel();
+    if (zoomWheel && axes[3].started) vanta::zoom::Scrolled(*value[3] - axes[3].last);
+    double speed = vanta::zoom::Sensitivity();
+    for (int i = 0; i < 4; ++i) *value[i] = axes[i].Filter(*value[i], menuOpen ? 0 : i < 2 ? speed : zoomWheel ? 0 : 1);
     if (menuOpen || overMusic) m->buttons = static_cast<GameInputMouseButtons>(0);
     return true;
 }
@@ -654,6 +713,7 @@ static LRESULT CALLBACK Proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         if (msg == WM_INPUT) return DefWindowProcW(w, msg, wp, lp);
         if ((msg >= WM_MOUSEFIRST && msg <= WM_MOUSELAST) || msg == WM_KEYDOWN || msg == WM_CHAR) return 0;
     }
+    if (msg == WM_MOUSEWHEEL && vanta::zoom::TakesWheel()) return 0;
     if (overMusic && msg >= WM_LBUTTONDOWN && msg <= WM_MBUTTONDBLCLK) return 0;
     return CallWindowProcW(realProc, w, msg, wp, lp);
 }
@@ -732,6 +792,7 @@ static void Frame(IDXGISwapChain* chain) {
     menuAllowed = inGame || menuOpen;
     if (menuKey.exchange(false) && (menuOpen || inGame)) { menuOpen = !menuOpen; if (menuOpen) { editing = nullptr; tab = 1; search[0] = 0; } else if (hudEditor) CloseEditor(true); else Save(false); }
     if (menuOpen && (Pressed(VK_ESCAPE) || GetForegroundWindow() != game)) { if (hudEditor) CloseEditor(true); menuOpen = false; bindingMenu = false; Save(false); }
+    if (!menuOpen) vanta::hotkeys::Closed();
     if (menuOpen) ClipCursor(nullptr);
     ImGuiIO& io = ImGui::GetIO();
     ImVec2 screen{(float)desc.Width, (float)desc.Height};
@@ -742,7 +803,7 @@ static void Frame(IDXGISwapChain* chain) {
     ImGui_ImplDX12_NewFrame(); ImGui::NewFrame();
     float u = screen.y / 900; if (u < 0.8f) u = 0.8f;
     ImGui::GetStyle().FontScaleMain = u;
-    CountClicks(); Sprint(inGame); SnapLook(inGame);
+    CountClicks(); Sprint(inGame); SnapLook(inGame); vanta::zoom::Update(inGame && !menuOpen);
     if (Pressed(VK_F3) && inGame) mods[7].on = !mods[7].on;
     adapterId = device->GetAdapterLuid(); if (menuOpen) overMusic = false;
     if (menuOpen && hudEditor) Editor(screen, u);
@@ -797,6 +858,8 @@ static DWORD WINAPI Run(LPVOID) {
     return 0;
 }
 
+static DWORD WINAPI GameAccess(LPVOID self) { vanta::sdk::Start(static_cast<HMODULE>(self)); return 0; }
+
 BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH)
         if (HANDLE t = CreateThread(nullptr, 0, Run, self, 0, nullptr)) CloseHandle(t);
@@ -806,5 +869,7 @@ BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
         if (HANDLE t = CreateThread(nullptr, 0, Media, nullptr, 0, nullptr)) CloseHandle(t);
     if (reason == DLL_PROCESS_ATTACH)
         if (HANDLE t = CreateThread(nullptr, 0, Keyboard, nullptr, 0, nullptr)) CloseHandle(t);
+    if (reason == DLL_PROCESS_ATTACH)
+        if (HANDLE t = CreateThread(nullptr, 0, GameAccess, self, 0, nullptr)) CloseHandle(t);
     return TRUE;
 }
