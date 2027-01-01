@@ -1,5 +1,5 @@
 using System.Text.Json;
-namespace Vanta.Core;
+namespace Vareon.Core;
 
 public sealed class LauncherSettings
 {
