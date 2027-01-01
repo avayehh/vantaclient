@@ -49,33 +49,17 @@ static HWND game; static WNDPROC realProc;
 struct Place { float x, y, scale = 1, opacity = 0.25f; };
 static int layout = 0;
 struct Module { const char* name; const char* category; bool on = false, pinned = false; bool background = true, hours24 = true, artwork = true, progress = true, buttons = true, wasd = true, space = true, mouse = true, showState = true; int mode = 0; Place places[3]{}; Place& p() { return places[layout]; } const Place& p() const { return places[layout]; } };
-static Module mods[] = {{"FPS Counter","HUD"},{"Clock","HUD"},{"CPS Counter","Input"},{"Keystrokes","Input"},{"Crosshair","Visual"},{"Music Display","HUD"},{"Toggle Sprint","Input"},{"Debug Screen","HUD"},{"Snap Look","Input"},{"Command Hotkeys","Input"},{"Zoom","Visual"},{"Coordinates","HUD"}};
+static Module mods[] = {{"FPS Counter","HUD"},{"Clock","HUD"},{"CPS Counter","Input"},{"Keystrokes","Input"},{"Crosshair","Visual"},{"Music Display","HUD"},{"Toggle Sprint","Input"},{"Debug Screen","HUD"},{"Snap Look","Input"},{"Command Hotkeys","Input"},{"Zoom","Visual"},{"Coordinates","HUD"},{"Direction","HUD"},{"Speed","HUD"},{"Session Timer","HUD"}};
 static vanta::hotkeys::Keys HotkeyKeys() { return {menuVk, mods[8].on ? snapKey : 0, sprintKey, sneakKey, mods[10].on ? vanta::zoom::Key() : 0}; }
 
-static const Place defaults[8] = {{0.01f,0.02f},{0.01f,0.09f},{0.01f,0.16f},{0.01f,0.95f},{0.5f,0.5f},{0.99f,0.02f},{0.01f,0.23f},{0.01f,0.35f}};
-static bool hudEditor, snap = true; static int grid = 16, selected = -1; static Place backup[8][3];
+static bool IsHud(int i) { return i < 8 || i >= 11; }
+static const Place defaults[15] = {{0.01f,0.02f},{0.01f,0.09f},{0.01f,0.16f},{0.01f,0.95f},{0.5f,0.5f},{0.99f,0.02f},{0.01f,0.23f},{0.01f,0.35f},{},{},{},{0.01f,0.45f},{0.01f,0.52f},{0.01f,0.59f},{0.01f,0.66f}};
+static bool hudEditor, snap = true; static int grid = 16, selected = -1; static Place backup[15][3];
 static std::wstring VantaFile(const wchar_t* name) {
     wchar_t root[MAX_PATH]{}; GetEnvironmentVariableW(L"LOCALAPPDATA", root, MAX_PATH);
     std::wstring dir = std::wstring(root) + L"\\Vanta"; CreateDirectoryW(dir.c_str(), nullptr); return dir + L"\\" + name;
 }
 static void WriteNumber(const wchar_t* name, int value) { FILE* f = nullptr; if (!_wfopen_s(&f, VantaFile(name).c_str(), L"w") && f) { fprintf(f, "%d", value); fclose(f); } }
-// Coordinates keep their own file, so the main config format is untouched
-static void CoordsFile(bool load) {
-    FILE* f = nullptr; if (_wfopen_s(&f, VantaFile(L"coords.txt").c_str(), load ? L"r" : L"w") || !f) return;
-    Module& m = mods[11]; Place& p = m.p(); int on = m.on, back = m.background;
-    if (!load) fprintf(f, "%d %d %f %f %f %f", on, back, p.x, p.y, p.scale, p.opacity);
-    else { Place q; if (fscanf_s(f, "%d %d %f %f %f %f", &on, &back, &q.x, &q.y, &q.scale, &q.opacity) == 6) { m.on = on; m.background = back; p = q; } }
-    fclose(f);
-}
-static void Coordinates(float u) {
-    Module& m = mods[11]; float x, y, z; if (!m.on || !vanta::sdk::Position(x, y, z)) return;
-    char text[96]; snprintf(text, sizeof(text), "XYZ: %d, %d, %d", (int)floorf(x), (int)floorf(y + 0.01f), (int)floorf(z));
-    float size = 18 * m.p().scale * u; ImVec2 screen = ImGui::GetIO().DisplaySize, area = ImGui::GetFont()->CalcTextSizeA(size, 10000, 0, text);
-    ImVec2 at{m.p().x * (screen.x - area.x), m.p().y * (screen.y - area.y)};
-    ImDrawList* d = ImGui::GetBackgroundDrawList();
-    if (m.background) d->AddRectFilled({at.x - 4, at.y - 2}, {at.x + area.x + 4, at.y + area.y + 2}, IM_COL32(0,0,0,(int)(255 * m.p().opacity)));
-    d->AddText(ImGui::GetFont(), size, at, IM_COL32_WHITE, text);
-}
 static void ReadMenuKey() {
     FILE* f = nullptr; if (_wfopen_s(&f, VantaFile(L"menu-key.txt").c_str(), L"r") || !f) return;
     int k = 0; if (fscanf_s(f, "%d", &k) == 1 && k > 0 && k < 256 && k != VK_ESCAPE) menuVk = k; fclose(f);
@@ -112,7 +96,7 @@ static Module* editing;
 static void Save(bool load) {
     wchar_t root[MAX_PATH]{}; if (!GetEnvironmentVariableW(L"LOCALAPPDATA", root, MAX_PATH)) return;
     std::wstring dir = std::wstring(root) + L"\\Vanta"; CreateDirectoryW(dir.c_str(), nullptr);
-    if (load) for (int i = 0; i < 8; ++i) for (Place& p : mods[i].places) p = defaults[i];
+    if (load) for (int i = 0; i < 15; ++i) for (Place& p : mods[i].places) p = defaults[i];
     FILE* file = nullptr; if (_wfopen_s(&file, (dir + L"\\client-v2.cfg").c_str(), load ? L"r" : L"w") || !file) return;
     int sn = snap;
     if (!load) fprintf(file, "%d %d %d\n", layout, sn, grid);
@@ -127,6 +111,18 @@ static void Save(bool load) {
         }
     };
     for (int i = 0; i < 7; ++i) entry(i);
+    FILE* extra = nullptr;
+    if (!_wfopen_s(&extra, VantaFile(L"hud-extra.txt").c_str(), load ? L"r" : L"w") && extra) {
+        for (int i = 11; i < 15; ++i) {
+            Module& m = mods[i]; int on = m.on, back = m.background;
+            if (!load) fprintf(extra, "%d %d\n", on, back); else if (fscanf_s(extra, "%d %d", &on, &back) == 2) { m.on = on; m.background = back; }
+            for (Place& p : m.places) {
+                if (!load) fprintf(extra, "%f %f %f %f\n", p.x, p.y, p.scale, p.opacity);
+                else { Place q; if (fscanf_s(extra, "%f %f %f %f", &q.x, &q.y, &q.scale, &q.opacity) == 4) p = q; }
+            }
+        }
+        fclose(extra);
+    }
     Module& music = mods[5]; int b[3] = {music.artwork, music.progress, music.buttons};
     if (!load) fprintf(file, "%d %d %d\n", b[0], b[1], b[2]);
     else if (fscanf_s(file, "%d %d %d", &b[0], &b[1], &b[2]) == 3) { music.artwork = b[0]; music.progress = b[1]; music.buttons = b[2]; }
@@ -230,15 +226,14 @@ static void Settings(Module& m) {
     if (&m == &mods[6]) { ImGui::Combo("Mode", &m.mode, "Toggle (tap sprint key)\0Hold (normal sprint)\0Always sprint\0"); ImGui::Checkbox("Show state", &m.showState);
         char name[64] = "unknown"; GetKeyNameTextA(MapVirtualKeyA(sprintKey, MAPVK_VK_TO_VSC) << 16, name, 64);
         ImGui::Text("Your sprint key: %s", name); }
-    if (&m == &mods[11]) { ImGui::SliderFloat("Horizontal", &m.p().x, 0, 1); ImGui::SliderFloat("Vertical", &m.p().y, 0, 1); }
-    if (ImGui::Button("Reset to defaults")) { if (&m == &mods[11]) { m.p().x = 0.01f; m.p().y = 0.45f; } m.p().scale = 1; m.p().opacity = 0.25f; m.background = m.hours24 = m.artwork = m.progress = m.buttons = m.wasd = m.space = m.mouse = m.showState = true; m.mode = 0; }
+    if (ImGui::Button("Reset to defaults")) { m.p().scale = 1; m.p().opacity = 0.25f; m.background = m.hours24 = m.artwork = m.progress = m.buttons = m.wasd = m.space = m.mouse = m.showState = true; m.mode = 0; }
 }
 
 static int tab = 1; static char search[32] = "";
 static void Menu(ImVec2 screen, float u) {
     const char* tabs[] = {"Quick Access","All","Visual","HUD","Input"};
     ImGui::SetNextWindowPos({screen.x / 2, screen.y / 2}, ImGuiCond_Always, {0.5f, 0.5f});
-    ImGui::SetNextWindowSize({736 * u, 480 * u});
+    ImGui::SetNextWindowSize({736 * u, 600 * u});
     ImGui::Begin("Vanta", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
     if (editing) { Settings(*editing); ImGui::End(); return; }
     for (int i = 0; i < 5; ++i) {
@@ -248,7 +243,7 @@ static void Menu(ImVec2 screen, float u) {
         ImGui::PopStyleColor(2); ImGui::SameLine();
     }
     ImGui::SetCursorPosX(420 * u);
-    if (ImGui::Button("Edit HUD")) { hudEditor = true; selected = -1; for (int i = 0; i < 8; ++i) for (int l = 0; l < 3; ++l) backup[i][l] = mods[i].places[l]; }
+    if (ImGui::Button("Edit HUD")) { hudEditor = true; selected = -1; for (int i = 0; i < 15; ++i) for (int l = 0; l < 3; ++l) backup[i][l] = mods[i].places[l]; }
     ImGui::SameLine(); ImGui::SetCursorPosX(520 * u); ImGui::SetNextItemWidth(200 * u);
     ImGui::InputTextWithHint("##search", "Search", search, sizeof(search));
     ImVec2 origin = ImGui::GetCursorScreenPos(); int shown = 0;
@@ -373,7 +368,7 @@ static void ReadBindings() {
 }
 
 static DWORD WINAPI Keyboard(LPVOID) {
-    ReadBindings(); ReadMenuKey(); vanta::hotkeys::Load(); mods[9].on = vanta::hotkeys::Enabled(); vanta::zoom::Load(); mods[10].on = vanta::zoom::Enabled(); mods[11].p().x = 0.01f; mods[11].p().y = 0.45f; CoordsFile(true);
+    ReadBindings(); ReadMenuKey(); vanta::hotkeys::Load(); mods[9].on = vanta::hotkeys::Enabled(); vanta::zoom::Load(); mods[10].on = vanta::zoom::Enabled();
     HHOOK hook = SetWindowsHookExW(WH_KEYBOARD_LL, Keys, GetModuleHandleW(nullptr), 0);
     SetTimer(nullptr, 0, 5000, nullptr);
     MSG msg;
@@ -589,6 +584,20 @@ static void Element(int i, ImVec2 screen, float u, ImVec2& at, ImVec2& size) {
     if (i == 0) snprintf(text, 32, "%.0f FPS", ImGui::GetIO().Framerate);
     if (i == 1) { time_t t = time(nullptr); tm local{}; localtime_s(&local, &t); strftime(text, 32, m.hours24 ? "%H:%M" : "%I:%M %p", &local); }
     if (i == 2) snprintf(text, 32, "%d | %d CPS", cps, rcps);
+    if (i == 11) { float x, y, z; if (vanta::sdk::Position(x, y, z)) snprintf(text, 96, "XYZ: %d, %d, %d", (int)floorf(x), (int)floorf(y + 0.01f), (int)floorf(z)); else snprintf(text, 32, "XYZ: -"); }
+    if (i == 12) {
+        float yaw; const char* names[] = {"South (+Z)", "South West", "West (-X)", "North West", "North (-Z)", "North East", "East (+X)", "South East"};
+        snprintf(text, 32, "%s", vanta::sdk::Facing(yaw) ? names[((int)floorf(yaw / 45 + 0.5f) % 8 + 8) % 8] : "Direction: -");
+    }
+    if (i == 13) { // horizontal distance over the last quarter second
+        static float lastX, lastZ, speed; static ULONGLONG at; float x, y, z; ULONGLONG now = GetTickCount64();
+        if (now - at >= 250) {
+            if (vanta::sdk::Position(x, y, z)) { float v = now - at < 600 ? hypotf(x - lastX, z - lastZ) * 1000 / (now - at) : 0; speed = v < 200 ? v : 0; lastX = x; lastZ = z; } else speed = 0;
+            at = now;
+        }
+        snprintf(text, 32, "%.1f blocks/s", speed);
+    }
+    if (i == 14) { static const ULONGLONG start = GetTickCount64(); ULONGLONG t = (GetTickCount64() - start) / 1000; snprintf(text, 32, "%llu:%02llu:%02llu", t / 3600, t / 60 % 60, t % 60); }
     if (i == 6) snprintf(text, 32, "%s", !m.showState ? "Sprint" : sprinting ? "Sprint: On" : "Sprint: Off");
     ImVec2 t = ImGui::GetFont()->CalcTextSizeA(18 * k, 10000, 0, i == 3 ? "W" : text);
     float line = t.y + 8 * k, rows = (m.wasd ? 72.f : 0) + (m.space ? 36.f : 0) + (m.mouse ? 36.f : 0);
@@ -615,8 +624,8 @@ static void Element(int i, ImVec2 screen, float u, ImVec2& at, ImVec2& size) {
 // Only the music player shows over menus; the rest appear during gameplay
 static void Hud(ImVec2 screen, float u, bool gameplay) {
     ImVec2 at, size; overMusic = false;
-    for (int i = 0; i < 8; ++i)
-        if (mods[i].on && (gameplay || i == 5) && !(i == 6 && !mods[6].showState)) {
+    for (int i = 0; i < 15; ++i)
+        if (IsHud(i) && mods[i].on && (gameplay || i == 5) && !(i == 6 && !mods[6].showState)) {
             layer = i == 5 ? ImGui::GetForegroundDrawList() : ImGui::GetBackgroundDrawList();
             Element(i, screen, u, at, size);
         }
@@ -625,7 +634,7 @@ static void Hud(ImVec2 screen, float u, bool gameplay) {
 static float Clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
 static void CloseEditor(bool keep) {
-    if (!keep) for (int i = 0; i < 8; ++i) for (int l = 0; l < 3; ++l) mods[i].places[l] = backup[i][l];
+    if (!keep) for (int i = 0; i < 15; ++i) for (int l = 0; l < 3; ++l) mods[i].places[l] = backup[i][l];
     hudEditor = false; Save(false);
 }
 
@@ -641,8 +650,8 @@ static void Editor(ImVec2 screen, float u) {
     if (!io.MouseDown[0]) dragging = false;
     static bool resizing, leftSide, topSide; static ImVec2 anchor; static float startDistance, startScale;
     if (!io.MouseDown[0]) resizing = false;
-    for (int i = 0; i < 8; ++i) {
-        if (!mods[i].on || i == 7 || (i == 6 && !mods[6].showState)) continue;
+    for (int i = 0; i < 15; ++i) {
+        if (!IsHud(i) || !mods[i].on || i == 7 || (i == 6 && !mods[6].showState)) continue;
         ImVec2 at, size; layer = ImGui::GetForegroundDrawList(); Element(i, screen, u, at, size);
         ImVec2 end{at.x + size.x, at.y + size.y};
         ImGui::GetForegroundDrawList()->AddRect({at.x - 3, at.y - 3}, {end.x + 3, end.y + 3}, IM_COL32(255,255,255, i == selected ? 255 : 90));
@@ -684,7 +693,7 @@ static void Editor(ImVec2 screen, float u) {
         if (ImGui::Button("Reset element")) p = defaults[selected];
     } else ImGui::TextUnformatted("Drag an enabled element to move it");
     ImGui::Separator();
-    if (ImGui::Button("Reset layout")) for (int i = 0; i < 8; ++i) mods[i].p() = defaults[i];
+    if (ImGui::Button("Reset layout")) for (int i = 0; i < 15; ++i) mods[i].p() = defaults[i];
     ImGui::SameLine(); if (ImGui::Button("Cancel")) CloseEditor(false);
     ImGui::SameLine(); if (ImGui::Button("Save")) CloseEditor(true);
     ImGui::End();
@@ -827,8 +836,6 @@ static void Frame(IDXGISwapChain* chain) {
     float u = screen.y / 900; if (u < 0.8f) u = 0.8f;
     ImGui::GetStyle().FontScaleMain = u;
     vanta::sdk::SetHideCrosshair(mods[4].on);
-    static bool wasOpen; if (wasOpen && !menuOpen) CoordsFile(false); wasOpen = menuOpen;
-    if (inGame) Coordinates(u);
     CountClicks(); Sprint(inGame); SnapLook(inGame); vanta::zoom::Update(inGame && !menuOpen);
     if (Pressed(VK_F3) && inGame) mods[7].on = !mods[7].on;
     adapterId = device->GetAdapterLuid(); if (menuOpen) overMusic = false;

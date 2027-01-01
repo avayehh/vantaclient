@@ -14,6 +14,7 @@
   "offsets": {
     "MinecraftGame::clientInstances": "0x9F8",
     "ClientInstance::getLocalPlayer": "0xD",
+    "Actor::rotation": "0x258",
     "Actor::stateVector": "0x248",
     "Player::packetSender": "0x838",
     "PacketSender::sendToServer": "4",

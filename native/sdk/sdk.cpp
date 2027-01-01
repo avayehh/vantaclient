@@ -122,7 +122,8 @@ const char* SendGuarded(void* game, const std::string& command) {
 using UpdateFn = void* (*)(void*, void*, void*, void*);
 UpdateFn realUpdate;
 
-std::atomic<uint32_t> stateVector{0};
+std::atomic<uint32_t> stateVector{0}, rotation{0};
+std::atomic<float> yawNow;
 std::atomic<float> posX, posY, posZ;
 std::atomic<ULONGLONG> posAt{0};
 
@@ -140,6 +141,7 @@ void ReadPosition(void* game) {
         const float* p = At<float*>(player, stateVector);
         if (!p || !(p[0] > -4e7f && p[0] < 4e7f && p[1] > -1e5f && p[1] < 1e5f && p[2] > -4e7f && p[2] < 4e7f)) return;
         posX = p[0]; posY = p[1] - 1.62f; posZ = p[2]; posAt = GetTickCount64(); // stored at eye height
+        if (const float* r = rotation ? At<float*>(player, rotation) : nullptr) yawNow = r[1]; // pitch, yaw
     } __except (EXCEPTION_EXECUTE_HANDLER) { stateVector = 0; }
 }
 
@@ -315,6 +317,7 @@ void Start(HMODULE self) {
     StartSprint(data);
     StartCursor(data);
     uint32_t offset = 0; if (ParseNumber(data["Actor::stateVector"], offset)) stateVector = offset;
+    if (ParseNumber(data["Actor::rotation"], offset)) rotation = offset;
 }
 
 bool CommandsAvailable() { return ready; }
@@ -324,6 +327,10 @@ bool HideHandAvailable() { return handReady; }
 void SetHideHand(bool hide) { hideHand = hide; }
 bool SprintAvailable() { return sprintReady; }
 void SetSprint(bool sprint) { wantSprint = sprint; }
+bool Facing(float& yaw) {
+    if (!rotation || GetTickCount64() - posAt > 500) return false;
+    yaw = yawNow; return yaw >= -360 && yaw <= 360;
+}
 bool Position(float& x, float& y, float& z) {
     if (GetTickCount64() - posAt > 500) return false;
     x = posX; y = posY; z = posZ; return true;
