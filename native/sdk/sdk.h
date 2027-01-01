@@ -17,4 +17,8 @@ void SendCommand(const std::string& command); // thread safe; runs on the game's
 bool ZoomAvailable();
 std::string ZoomStatus();
 void SetZoom(float factor, bool smooth); // 1 is the game's own view
+
+// Hand and held item
+bool HideHandAvailable();
+void SetHideHand(bool hide); // false leaves the game's own option
 }

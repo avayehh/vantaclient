@@ -14,6 +14,8 @@ Finish the launcher before other client features. No cheats or unfair advantages
 ## 0.17.0
 - Zoom (Visual > Zoom), stored in `zoom.txt`; its hook loads separately from commands
 - Menu is taller to fit the new module
+- Zoom can hide the hand (Options::getHideHand from Latite); not yet built
+- Every module with settings has Reset to defaults (keeps on/off and HUD position); not yet built
 
 ## 0.16.0
 - Command hotkeys (Input > Command Hotkeys), stored in `hotkeys.txt`
