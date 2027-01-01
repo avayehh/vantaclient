@@ -1,0 +1,91 @@
+﻿<Window x:Class="Vanta.App.MainWindow"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Grid Background="{StaticResource Base}">
+    <Grid.RowDefinitions><RowDefinition Height="32"/><RowDefinition Height="64"/><RowDefinition/></Grid.RowDefinitions>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button x:ConnectionId='44'                    Width="46" Height="32" Background="Transparent" BorderThickness="0"><FontIcon Glyph="&#xE921;" FontSize="10"/></Button>
+      <Button x:ConnectionId='45'                 Width="46" Height="32" Background="Transparent" BorderThickness="0"><FontIcon Glyph="&#xE8BB;" FontSize="10"/></Button>
+    </StackPanel>
+    <Grid x:ConnectionId='2' x:Name="DragBar" Margin="0,0,92,0" Background="Transparent"><TextBlock Text="Vanta" Margin="16,8" FontSize="12" Foreground="{StaticResource Muted}"/></Grid>
+    <Grid Grid.Row="1" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="24,0">
+      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <TextBlock Text="Not signed in" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+        <Button x:ConnectionId='43' Tag="Settings"                    ToolTipService.ToolTip="Launcher settings"><FontIcon Glyph="&#xE713;" FontSize="16"/></Button>
+      </StackPanel>
+      <SelectorBar x:ConnectionId='42' x:Name="Nav" HorizontalAlignment="Center" VerticalAlignment="Center"                         >
+        <SelectorBarItem Text="Play" Tag="Play" IsSelected="True"/>
+        <SelectorBarItem Text="Versions" Tag="Versions"/>
+        <SelectorBarItem Text="Skin Changer" Tag="Skin Changer"/>
+        <SelectorBarItem Text="Cosmetics" Tag="Cosmetics"/>
+      </SelectorBar>
+    </Grid>
+    <Grid x:ConnectionId='3' x:Name="Play" Grid.Row="2" Padding="24" RowSpacing="16">
+      <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
+        <Image x:ConnectionId='40' x:Name="PlaySkin" Height="320"                                                                               />
+        <TextBlock x:ConnectionId='41' x:Name="PlayPlaceholder" Text="Import a skin to preview it here" Foreground="{StaticResource Muted}"/>
+      </StackPanel>
+      <Grid Grid.Row="1" Background="{StaticResource Surface}" Padding="16" CornerRadius="8" ColumnSpacing="24">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="360"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <StackPanel VerticalAlignment="Center" Spacing="4">
+          <TextBlock x:ConnectionId='38' x:Name="GameText"/>
+          <TextBlock x:ConnectionId='39' x:Name="GameDetail" Text="Vanta client not installed" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Muted}"/>
+        </StackPanel>
+        <Button x:ConnectionId='37' Grid.Column="1" x:Name="LaunchButton" Content="Launch Minecraft" IsEnabled="False"                  Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Height="56" FontSize="20" FontWeight="SemiBold"/>
+        <TextBlock Grid.Column="2" Text="No news yet" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+      </Grid>
+    </Grid>
+    <Grid x:ConnectionId='4' x:Name="VersionsPage" Grid.Row="2" Padding="24" RowSpacing="12" Visibility="Collapsed">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <TextBlock x:ConnectionId='32' x:Name="VersionsStatus" TextWrapping="Wrap"/>
+      <ListView x:ConnectionId='33' x:Name="Installs" Grid.Row="1"                            />
+      <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
+        <Button x:ConnectionId='34' Content="Refresh"                  />
+        <Button x:ConnectionId='35' Content="Open Microsoft Store page" Tag="ms-windows-store://pdp/?ProductId=9NBLGGH2JHXJ"               />
+        <Button x:ConnectionId='36' Content="Manage installed apps" Tag="ms-settings:appsfeatures"               />
+      </StackPanel>
+    </Grid>
+    <StackPanel x:ConnectionId='5' x:Name="SkinsPage" Grid.Row="2" Padding="24" Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+      <Image x:ConnectionId='28' x:Name="SkinImage" Height="380"                                                                               />
+      <ToggleSwitch x:ConnectionId='29' x:Name="Slim" Header="Slim arms"                  HorizontalAlignment="Center"/>
+      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+        <Button x:ConnectionId='31' Content="Import skin"                     />
+        
+      </StackPanel>
+      <TextBlock x:ConnectionId='30' x:Name="SkinStatus" MaxWidth="480" TextWrapping="Wrap" HorizontalAlignment="Center" Foreground="{StaticResource Muted}"/>
+    </StackPanel>
+    <StackPanel x:ConnectionId='6' x:Name="CosmeticsPage" Grid.Row="2" Padding="24" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
+      <Image x:ConnectionId='22' x:Name="CapeImage" Height="340"                                                                               />
+      <TextBlock x:ConnectionId='23' x:Name="CapeName" HorizontalAlignment="Center"/>
+      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+        <Button x:ConnectionId='25' x:Name="EquipCape"                     Style="{StaticResource AccentButtonStyle}"/>
+        <Button x:ConnectionId='26' Content="Import cape"                     />
+        <Button x:ConnectionId='27' Content="Use Vanta cape"                      />
+      </StackPanel>
+      <TextBlock Text="Preview only for now: capes don’t appear in game yet." FontSize="12" HorizontalAlignment="Center" Foreground="{StaticResource Muted}"/>
+      <TextBlock x:ConnectionId='24' x:Name="CapeStatus" HorizontalAlignment="Center" Foreground="{StaticResource Muted}"/>
+    </StackPanel>
+    <ScrollViewer x:ConnectionId='7' x:Name="SettingsPage" Grid.Row="2" Padding="24" Visibility="Collapsed">
+      <StackPanel MaxWidth="560" Spacing="16">
+        <TextBlock Text="Launcher settings" FontSize="20" FontWeight="SemiBold"/>
+        <TextBlock Text="Minimize and close apply at launch. The other options are saved but not used yet." Foreground="{StaticResource Muted}"/>
+        <TextBox x:ConnectionId='9' x:Name="GameDir" Header="Custom Minecraft directory"/>
+        <ToggleSwitch x:ConnectionId='10' x:Name="Minimize" Header="Minimize after launch"/>
+        <ToggleSwitch x:ConnectionId='11' x:Name="CloseAfter" Header="Close launcher after launch"/>
+        <Button x:ConnectionId='12' x:Name="MenuKey"                                         />
+        <ToggleSwitch x:ConnectionId='13' x:Name="Inject" Header="Load Vanta in game"/>
+        <ToggleSwitch x:ConnectionId='14' x:Name="Uncap" Header="Uncap FPS (turns off VSync and the frame limit)"/>
+        <TextBox x:ConnectionId='15' x:Name="Args" Header="Launch arguments"/>
+        <TextBlock x:ConnectionId='16' x:Name="Status" TextWrapping="Wrap"/>
+        <ToggleSwitch x:ConnectionId='17' x:Name="Discord" Header="Discord Rich Presence"/>
+        <TextBox x:ConnectionId='18' x:Name="DiscordId" Header="Discord application ID"/>
+        <TextBlock Text="Configuration" FontWeight="SemiBold"/>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button x:ConnectionId='19' Content="Export"                 /><Button x:ConnectionId='20' Content="Import"                 /><Button x:ConnectionId='21' Content="Reset"                />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+    <TextBlock x:ConnectionId='8' x:Name="Pending" Grid.Row="2" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
+  </Grid>
+</Window>
+

@@ -1,0 +1,39 @@
+@echo off
+if not "%~1"=="run" (
+  cmd /k ""%~f0" run"
+  exit /b
+)
+cd /d "%~dp0"
+if not exist "native\Vanta.cpp" (
+  echo Source files not found. Right-click the zip, choose Extract All, then run build.cmd from the extracted folder.
+  exit /b 1
+)
+set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+set "VS="
+if exist "%VSWHERE%" for /f "usebackq delims=" %%i in (`"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VS=%%i"
+if not defined VS goto notools
+call "%VS%\VC\Auxiliary\Build\vcvars64.bat" >nul
+pushd native
+set "V=1.92.1"
+if not exist "imgui-%V%" (
+  curl -L -o imgui.zip https://github.com/ocornut/imgui/archive/refs/tags/v%V%.zip
+  tar -xf imgui.zip
+)
+set "I=imgui-%V%"
+if not exist gameinput (
+  curl -L -o gameinput.zip https://www.nuget.org/api/v2/package/Microsoft.GameInput/2.0.26100.5334
+  mkdir gameinput
+  tar -xf gameinput.zip -C gameinput
+)
+cl /nologo /LD /MT /EHsc /O2 /std:c++20 /I%I% /I%I%\backends /Igameinput\native\include Vanta.cpp %I%\imgui.cpp %I%\imgui_draw.cpp %I%\imgui_tables.cpp %I%\imgui_widgets.cpp %I%\backends\imgui_impl_dx12.cpp user32.lib d3d12.lib dxgi.lib d3dcompiler.lib windowsapp.lib gameinput\native\lib\x64\GameInput.lib /Fe:Vanta.dll
+if errorlevel 1 goto failed
+popd
+dotnet run --project src/Vanta.App -p:Platform=x64
+goto :eof
+:notools
+echo C++ tools not found. Install "Desktop development with C++" in the Visual Studio Installer.
+exit /b 1
+:failed
+popd
+echo Vanta.dll failed to build. Send the errors shown here.
+exit /b 1
