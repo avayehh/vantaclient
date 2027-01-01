@@ -43,6 +43,8 @@ public sealed partial class MainWindow
         {
             var flag = Path.Combine(Data, "crosshair-on.txt");
             var hide = File.Exists(flag) && File.ReadAllText(flag).Trim() == "1";
+            var hook = Path.Combine(Data, "crosshair-hook.txt");
+            if (File.Exists(hook) && File.ReadAllText(hook).Trim() == "1") hide = false; // the client hides it live
             const string id = "2d7c1f0e-93a4-4f7b-8a61-5c2e9b0d4a11";
             var source = Path.Combine(AppContext.BaseDirectory, "nocross");
             foreach (var folder in GameFolders())

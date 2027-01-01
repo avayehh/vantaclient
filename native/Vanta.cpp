@@ -808,6 +808,7 @@ static void Frame(IDXGISwapChain* chain) {
     ImGui_ImplDX12_NewFrame(); ImGui::NewFrame();
     float u = screen.y / 900; if (u < 0.8f) u = 0.8f;
     ImGui::GetStyle().FontScaleMain = u;
+    vanta::sdk::SetHideCrosshair(mods[4].on);
     CountClicks(); Sprint(inGame); SnapLook(inGame); vanta::zoom::Update(inGame && !menuOpen);
     if (Pressed(VK_F3) && inGame) mods[7].on = !mods[7].on;
     adapterId = device->GetAdapterLuid(); if (menuOpen) overMusic = false;

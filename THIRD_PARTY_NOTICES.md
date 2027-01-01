@@ -15,3 +15,6 @@ Rewritten for Vanta in 2026.
 - Microsoft GameInput 2.0.26100.5334, under Microsoft's own licence (in the downloaded package)
 
 Each download contains its full licence text. Include those texts with any released build.
+
+## Flarial
+The crosshair hook (`OnCursor`, `StartCursor` in `native/sdk/sdk.cpp`) and `HudCursorRenderer` signatures come from Flarial, https://github.com/flarialmc/dll, licensed AGPL-3.0: https://www.gnu.org/licenses/agpl-3.0.txt. Those parts remain under AGPL-3.0.

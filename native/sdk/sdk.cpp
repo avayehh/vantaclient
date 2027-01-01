@@ -253,6 +253,24 @@ void StartSprint(Data& data) {
     else Log("Sprint: unavailable, using key presses");
 }
 
+// Hiding the game's crosshair. Hook and signatures from Flarial (AGPL-3.0), see THIRD_PARTY_NOTICES.md
+std::atomic<bool> cursorReady{false}, hideCursor{false};
+using CursorFn = void* (*)(void*, void*, void*, void*, uintptr_t, void*);
+CursorFn realCursor;
+void* OnCursor(void* self, void* context, void* client, void* owner, uintptr_t pass, void* area) {
+    return hideCursor ? nullptr : realCursor(self, context, client, owner, pass, area);
+}
+
+// The launcher reads this file and leaves out its resource pack when the hook works
+void StartCursor(Data& data) {
+    for (const char* name : {"HudCursorRenderer::render", "HudCursorRenderer::renderOld"}) {
+        const uint8_t* at = Find(name, data[name], [](const uint8_t* m) { return m; });
+        if (at && Hook(at, reinterpret_cast<void*>(&OnCursor), realCursor)) { cursorReady = true; break; }
+    }
+    wchar_t root[MAX_PATH]{}; GetEnvironmentVariableW(L"LOCALAPPDATA", root, MAX_PATH);
+    std::ofstream((std::wstring(root) + L"\\Vanta\\crosshair-hook.txt").c_str()) << (cursorReady ? 1 : 0);
+}
+
 void Unavailable(const std::string& why) { SetStatus(why); SetZoomStatus(why); }
 }
 
@@ -273,6 +291,7 @@ void Start(HMODULE self) {
     StartCamera(data);
     StartHand(data);
     StartSprint(data);
+    StartCursor(data);
 }
 
 bool CommandsAvailable() { return ready; }
@@ -282,6 +301,7 @@ bool HideHandAvailable() { return handReady; }
 void SetHideHand(bool hide) { hideHand = hide; }
 bool SprintAvailable() { return sprintReady; }
 void SetSprint(bool sprint) { wantSprint = sprint; }
+void SetHideCrosshair(bool hide) { hideCursor = hide; }
 std::string ZoomStatus() { std::lock_guard<std::mutex> g(lock); return zoomStatus; }
 void SetZoom(float factor, bool smooth) { zoomSmooth = smooth; zoomTarget = factor; }
 
