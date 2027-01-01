@@ -87,6 +87,9 @@ void Settings(const char* keyWarning) {
     changed |= ImGui::Checkbox("Scroll to adjust while zoomed", &scroll);
     changed |= ImGui::Checkbox("Smooth", &smooth);
     changed |= ImGui::Checkbox("Lower sensitivity while zoomed", &slow);
+    if (ImGui::Button("Reset to defaults")) { // stays enabled or disabled
+        key = 'C'; mode = 0; amount = live = 4; scroll = smooth = slow = true; binding = false; changed = true;
+    }
     amount = ClampZoom(amount);
     if (changed) Save();
 }

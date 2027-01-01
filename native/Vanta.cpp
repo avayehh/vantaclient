@@ -175,6 +175,7 @@ static void CrosshairEditor(Module& m) {
     float width = 210 * ImGui::GetStyle().FontScaleMain;
     ImGui::SetNextItemWidth(width); ImGui::SliderFloat("Size", &m.p().scale, 0.5f, 3.0f, "%.2f");
     ImGui::SetNextItemWidth(width); ImGui::ColorPicker4("##colour", crossColor, ImGuiColorEditFlags_AlphaBar | ImGuiColorEditFlags_DisplayHex | ImGuiColorEditFlags_NoSidePreview);
+    if (ImGui::Button("Reset to defaults")) { memcpy(crossSaved, CROSS, sizeof(crossSaved)); for (float& c : crossColor) c = 1; m.p().scale = 1; }
     ImGui::EndGroup();
 }
 
@@ -199,6 +200,7 @@ static void Settings(Module& m) {
         int now = view;
         if (ImGui::Combo("Your view right now", &now, "First person\0Third person back\0Third person front\0")) view = now;
         ImGui::TextUnformatted("If Snap Look shows the wrong view, set this to what you normally see.");
+        if (ImGui::Button("Reset to defaults")) { snapMode = 2; snapKey = 'X'; binding = false; } // "view" is game state, not a setting
         return;
     }
     ImGui::SliderFloat("Scale", &m.p().scale, 0.5f, 3.0f, "%.2f");
@@ -211,7 +213,7 @@ static void Settings(Module& m) {
     if (&m == &mods[6]) { ImGui::Combo("Mode", &m.mode, "Toggle (tap sprint key)\0Hold (normal sprint)\0Always sprint\0"); ImGui::Checkbox("Show state", &m.showState);
         char name[64] = "unknown"; GetKeyNameTextA(MapVirtualKeyA(sprintKey, MAPVK_VK_TO_VSC) << 16, name, 64);
         ImGui::Text("Your sprint key: %s", name); }
-    if (ImGui::Button("Reset to defaults")) { m.p().scale = 1; m.p().opacity = 0.25f; m.background = m.hours24 = m.artwork = m.progress = m.buttons = true; }
+    if (ImGui::Button("Reset to defaults")) { m.p().scale = 1; m.p().opacity = 0.25f; m.background = m.hours24 = m.artwork = m.progress = m.buttons = m.wasd = m.space = m.mouse = m.showState = true; m.mode = 0; }
 }
 
 static int tab = 1; static char search[32] = "";
