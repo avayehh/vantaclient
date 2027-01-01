@@ -175,7 +175,7 @@ public sealed partial class MainWindow : Window
     async void LoadNews()
     {
         NewsText.Text = "Loading...";
-        try { NewsText.Text = await NewsClient.GetStringAsync("https://raw.githubusercontent.com/avayehh/vareonclient/main/NEWS.md"); }
+        try { NewsText.Text = await NewsClient.GetStringAsync("https://raw.githubusercontent.com/wintorss/vareonclient/main/NEWS.md"); }
         catch (Exception) { NewsText.Text = "News could not be loaded. Check your connection and try again."; }
     }
 

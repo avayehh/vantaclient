@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace vanta {
+namespace vareon {
 // "48 8B ? ? 90" -> bytes, with -1 for a wildcard. Empty result means the text is malformed.
 inline std::vector<int> ParsePattern(const std::string& text) {
     std::vector<int> out;

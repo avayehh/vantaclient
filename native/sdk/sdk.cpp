@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The game layouts and the way commands are sent come from Latite Client (GPL-3.0),
-// https://github.com/LatiteClient/Latite. Rewritten for Vanta in 2026. See THIRD_PARTY_NOTICES.md.
+// https://github.com/LatiteClient/Latite. Rewritten for Vareon in 2026. See THIRD_PARTY_NOTICES.md.
 #include "sdk.h"
 #include "../features/zoom_math.h"
 #include "game_string.h"
@@ -19,7 +19,7 @@
 #include <sstream>
 #include "MinHook.h"
 
-namespace vanta::sdk {
+namespace vareon::sdk {
 namespace {
 std::mutex lock;
 std::string status = "Starting...", zoomStatus = "Starting...";
@@ -37,8 +37,8 @@ const uint8_t* createPacketAt; const uint8_t* allocatorAt;
 void Log(const char* format, ...) {
     static FILE* file = [] {
         wchar_t root[MAX_PATH]{}; GetEnvironmentVariableW(L"LOCALAPPDATA", root, MAX_PATH);
-        std::wstring dir = std::wstring(root) + L"\\Vanta"; CreateDirectoryW(dir.c_str(), nullptr);
-        FILE* f = nullptr; _wfopen_s(&f, (dir + L"\\vanta.log").c_str(), L"w"); return f;
+        std::wstring dir = std::wstring(root) + L"\\Vareon"; CreateDirectoryW(dir.c_str(), nullptr);
+        FILE* f = nullptr; _wfopen_s(&f, (dir + L"\\vareon.log").c_str(), L"w"); return f;
     }();
     if (!file) return;
     va_list args; va_start(args, format); vfprintf(file, format, args); va_end(args);
@@ -219,7 +219,7 @@ void StartCommands(Data& data) {
     const uint8_t* updateAt = Find("MinecraftGame::_update", data["MinecraftGame::_update"], [](const uint8_t* m) { return Relative(m, 1); });
     createPacketAt = Find("MinecraftPackets::createPacket", data["MinecraftPackets::createPacket"], [](const uint8_t* m) { return m; });
     allocatorAt = Find("operatorNew", data["operatorNew"], [](const uint8_t* m) { return Relative(m, 11); });
-    if (!updateAt || !createPacketAt || !allocatorAt) { SetStatus("Unavailable on this version (see vanta.log)"); return; }
+    if (!updateAt || !createPacketAt || !allocatorAt) { SetStatus("Unavailable on this version (see vareon.log)"); return; }
     if (!Hook(updateAt, reinterpret_cast<void*>(&OnUpdate), realUpdate)) { SetStatus("Unavailable: could not hook the game"); return; }
     ready = true;
     SetStatus("Ready");
@@ -229,7 +229,7 @@ void StartCamera(Data& data) {
     if (!Numbers(data, {{"LevelRenderer::player", &camera.player}, {"LevelRendererPlayer::fovX", &camera.fovX},
         {"LevelRendererPlayer::fovY", &camera.fovY}})) { SetZoomStatus("Unavailable: bad version data"); return; }
     const uint8_t* at = Find("LevelRenderer::renderLevel", data["LevelRenderer::renderLevel"], [](const uint8_t* m) { return m; });
-    if (!at) { SetZoomStatus("Unavailable on this version (see vanta.log)"); return; }
+    if (!at) { SetZoomStatus("Unavailable on this version (see vareon.log)"); return; }
     if (!Hook(at, reinterpret_cast<void*>(&OnRenderLevel), realRenderLevel)) { SetZoomStatus("Unavailable: could not hook the game"); return; }
     zoomReady = true;
     SetZoomStatus("Ready");
@@ -292,7 +292,7 @@ void StartCursor(Data& data) {
         if (at && Hook(at, reinterpret_cast<void*>(&OnCursor), realCursor)) { cursorReady = true; break; }
     }
     wchar_t root[MAX_PATH]{}; GetEnvironmentVariableW(L"LOCALAPPDATA", root, MAX_PATH);
-    std::ofstream((std::wstring(root) + L"\\Vanta\\crosshair-hook.txt").c_str()) << (cursorReady ? 1 : 0);
+    std::ofstream((std::wstring(root) + L"\\Vareon\\crosshair-hook.txt").c_str()) << (cursorReady ? 1 : 0);
 }
 
 void Unavailable(const std::string& why) { SetStatus(why); SetZoomStatus(why); }
@@ -300,7 +300,7 @@ void Unavailable(const std::string& why) { SetStatus(why); SetZoomStatus(why); }
 
 void Start(HMODULE self) {
     std::string version = GameVersion();
-    Log("Vanta SDK, Minecraft %s", version.empty() ? "unknown" : version.c_str());
+    Log("Vareon SDK, Minecraft %s", version.empty() ? "unknown" : version.c_str());
     wchar_t path[MAX_PATH]{}; GetModuleFileNameW(self, path, MAX_PATH);
     std::wstring file = path;
     file = file.substr(0, file.find_last_of(L'\\')) + L"\\versions\\" + std::wstring(version.begin(), version.end()) + L".json";

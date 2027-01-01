@@ -4,7 +4,7 @@
 #include <windows.h>
 #include <string>
 
-namespace vanta::sdk {
+namespace vareon::sdk {
 // Reads the data file for the running Minecraft version and installs what it can.
 // Slow (scans the game), so call it from its own thread.
 void Start(HMODULE self);
