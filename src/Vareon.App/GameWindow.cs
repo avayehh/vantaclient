@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using Vareon.Core;
@@ -22,7 +23,7 @@ static class GameWindow
         {
             game.Refresh();
             if (game.HasExited) return "Minecraft closed during startup";
-            SetWindowText(game.MainWindowHandle, $"Vareon {typeof(GameWindow).Assembly.GetName().Version!.ToString(3)} ({install.Version})");
+            SetWindowText(game.MainWindowHandle, $"Vareon {AppVersion} ({install.Version})");
             await Task.Delay(1000);
         }
         if (!inject) return "Minecraft is running";
@@ -30,6 +31,8 @@ static class GameWindow
         if (!File.Exists(dll)) return "Vareon.dll not found in " + AppContext.BaseDirectory;
         return await Task.Run(() => Load(game.Id, dll)) ? "Vareon loaded. Press Right Shift in a world." : "Vareon failed to load";
     }
+
+    static string AppVersion => typeof(GameWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
 
     public static bool Running(MinecraftInstall install) =>
         Process.GetProcessesByName("Minecraft.Windows").Any(p => p.MainWindowHandle != 0 && Family(p) == install.FamilyName);

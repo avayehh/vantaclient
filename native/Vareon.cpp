@@ -474,7 +474,7 @@ static void DebugScreen(float u) {
     MEMORYSTATUSEX total{sizeof(total)}; GlobalMemoryStatusEx(&total);
     w = (int)io.DisplaySize.x; h = (int)io.DisplaySize.y;
     char left[256], right[512]; SYSTEM_INFO system{}; GetSystemInfo(&system);
-    snprintf(left, 256, "Minecraft %s (Vareon 0.17.0)\n%.0f fps (%.1f ms)", version, io.Framerate, 1000 / io.Framerate);
+    snprintf(left, 256, "Minecraft %s (Vareon 0.19pre)\n%.0f fps (%.1f ms)", version, io.Framerate, 1000 / io.Framerate);
     snprintf(right, 512, "Direct3D 12\nMem: %llu%% %llu/%lluMB\n \nCPU: %lux %s\n \nDisplay: %dx%d\n%s",
         (unsigned long long)(memory.WorkingSetSize * 100 / total.ullTotalPhys), (unsigned long long)(memory.WorkingSetSize >> 20),
         (unsigned long long)(total.ullTotalPhys >> 20), system.dwNumberOfProcessors, cpu, w, h, gpu);

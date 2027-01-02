@@ -38,8 +38,26 @@ if not exist "%E%" (
 cl /nologo /LD /MT /EHsc /O2 /std:c++20 /I%I% /I%I%\backends /Igameinput\native\include /I%M%\include /I%E%\src Vareon.cpp sdk\sdk.cpp sdk\world.cpp features\capes.cpp features\cosmetics_page.cpp features\command_hotkeys.cpp features\zoom.cpp features\game_icon.cpp %M%\src\hook.c %M%\src\buffer.c %M%\src\trampoline.c %M%\src\hde\hde64.c %I%\imgui.cpp %I%\imgui_draw.cpp %I%\imgui_tables.cpp %I%\imgui_widgets.cpp %I%\backends\imgui_impl_dx12.cpp user32.lib advapi32.lib d3d12.lib dxgi.lib d3dcompiler.lib windowsapp.lib ole32.lib shell32.lib windowscodecs.lib gameinput\native\lib\x64\GameInput.lib /Fe:Vareon.dll
 if errorlevel 1 goto failed
 popd
+if "%~2"=="installer" goto installer
 dotnet run --project src/Vareon.App -p:Platform=x64
 goto :eof
+:installer
+set "ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
+if not exist "%ISCC%" set "ISCC=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
+if not exist "%ISCC%" goto noinno
+if exist dist\app rmdir /s /q dist\app
+dotnet publish src/Vareon.App -c Release -r win-x64 --self-contained true -p:Platform=x64 -o dist\app
+if errorlevel 1 goto nopackage
+"%ISCC%" installer\vareon.iss
+if errorlevel 1 goto nopackage
+echo Done: dist\vareonclient-0.19pre.exe
+exit /b 0
+:noinno
+echo Inno Setup 6 not found. Install it from https://jrsoftware.org/isdl.php
+exit /b 1
+:nopackage
+echo The installer was not built. Send the errors shown here.
+exit /b 1
 :notools
 echo C++ tools not found. Install "Desktop development with C++" in the Visual Studio Installer.
 exit /b 1

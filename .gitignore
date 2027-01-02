@@ -1,4 +1,5 @@
 bin/
+dist/
 obj/
 native/*.obj
 native/*.dll

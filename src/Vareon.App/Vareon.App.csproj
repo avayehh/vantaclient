@@ -1,7 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>0.19.0</Version>
+    <Version>0.19.0-pre</Version>
+    <InformationalVersion>0.19pre</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <ApplicationIcon>../../assets/brand/vareon.ico</ApplicationIcon>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <Platforms>x64</Platforms><RuntimeIdentifier>win-x64</RuntimeIdentifier>

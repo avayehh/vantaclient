@@ -18,7 +18,7 @@ public sealed partial class MainWindow
     static System.Net.Http.HttpClient CreateIconClient()
     {
         var client = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10), MaxResponseContentBufferSize = 500_000 };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("VareonClient/0.19");
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("VareonClient/0.19pre");
         return client;
     }
 
