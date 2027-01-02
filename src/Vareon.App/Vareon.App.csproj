@@ -21,4 +21,12 @@
     <None Include="../../assets/brand/vareon.ico" Link="vareon.ico" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../assets/brand/vareon-logo.png" Link="vareon-logo.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- dotnet publish leaves out an unpackaged WinUI app's own XAML resources, so it exits on start without them -->
+  <Target Name="PublishXamlResources" AfterTargets="Publish">
+    <ItemGroup>
+      <_XamlResource Include="$(OutDir)**/*.xbf;$(OutDir)$(AssemblyName).pri" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_XamlResource)" DestinationFiles="@(_XamlResource->'$(PublishDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Error Condition="!Exists('$(PublishDir)$(AssemblyName).pri')" Text="$(AssemblyName).pri is missing from the published app." />
+  </Target>
 </Project>
