@@ -23,7 +23,13 @@
 #include <string>
 #include "imgui.h"
 #include "imgui_impl_dx12.h"
+#include <algorithm>
+#include <psapi.h>
 #include "sdk/sdk.h"
+#include "sdk/world.h"
+#include "features/capes.h"
+#include "features/cosmetics_page.h"
+#include "features/game_icon.h"
 #include "features/command_hotkeys.h"
 #include "features/zoom.h"
 #include "features/zoom_math.h"
@@ -48,13 +54,15 @@ static HWND game; static WNDPROC realProc;
 
 struct Place { float x, y, scale = 1, opacity = 0.25f; };
 static int layout = 0;
-struct Module { const char* name; const char* category; bool on = false, pinned = false; bool background = true, hours24 = true, artwork = true, progress = true, buttons = true, wasd = true, space = true, mouse = true, showState = true; int mode = 0; Place places[3]{}; Place& p() { return places[layout]; } const Place& p() const { return places[layout]; } };
-static Module mods[] = {{"FPS Counter","HUD"},{"Clock","HUD"},{"CPS Counter","Input"},{"Keystrokes","Input"},{"Crosshair","Visual"},{"Music Display","HUD"},{"Toggle Sprint","Input"},{"Debug Screen","HUD"},{"Snap Look","Input"},{"Command Hotkeys","Input"},{"Zoom","Visual"},{"Coordinates","HUD"},{"Direction","HUD"},{"Speed","HUD"},{"Session Timer","HUD"}};
+struct Module { const char* name; const char* category; bool on = false, pinned = false; bool background = true, hours24 = true, artist = true, times = true, nether = false, artwork = true, progress = true, buttons = true, wasd = true, space = true, mouse = true, showState = true; int mode = 0; Place places[3]{}; Place& p() { return places[layout]; } const Place& p() const { return places[layout]; } };
+static Module mods[] = {{"FPS Counter","HUD"},{"Clock","HUD"},{"CPS Counter","Input"},{"Keystrokes","Input"},{"Crosshair","Visual"},{"Music Display","HUD"},{"Toggle Sprint","Input"},{"Debug Screen","HUD"},{"Snap Look","Input"},{"Command Hotkeys","Input"},{"Zoom","Visual"},{"Coordinates","HUD"},{"Direction","HUD"},{"Speed","HUD"},{"Session Timer","HUD"},{"Tab List","HUD"},{"Memory","HUD"},{"Nether Coords","HUD"},{"Distance","HUD"},{"Battery","HUD"}};
 static vareon::hotkeys::Keys HotkeyKeys() { return {menuVk, mods[8].on ? snapKey : 0, sprintKey, sneakKey, mods[10].on ? vareon::zoom::Key() : 0}; }
 
-static bool IsHud(int i) { return i < 8 || i >= 11; }
-static const Place defaults[15] = {{0.01f,0.02f},{0.01f,0.09f},{0.01f,0.16f},{0.01f,0.95f},{0.5f,0.5f},{0.99f,0.02f},{0.01f,0.23f},{0.01f,0.35f},{},{},{},{0.01f,0.45f},{0.01f,0.52f},{0.01f,0.59f},{0.01f,0.66f}};
-static bool hudEditor, snap = true; static int grid = 16, selected = -1; static Place backup[15][3];
+static std::atomic<long long> menuWheel{0}; // wheel movement while the menu is open
+static bool previewOpen; // the Cosmetics page is showing
+static bool IsHud(int i) { return i < 8 || (i >= 11 && i < 15) || i >= 18; }
+static const Place defaults[20] = {{0.01f,0.02f},{0.01f,0.09f},{0.01f,0.16f},{0.01f,0.95f},{0.5f,0.5f},{0.99f,0.02f},{0.01f,0.23f},{0.01f,0.35f},{},{},{},{0.01f,0.45f},{0.01f,0.52f},{0.01f,0.59f},{0.01f,0.66f},{},{0.99f,0.02f},{0.99f,0.09f},{0.99f,0.16f},{0.99f,0.23f}};
+static bool hudEditor, snap = true; static int grid = 16, selected = -1; static Place backup[20][3];
 static std::wstring VareonFile(const wchar_t* name) {
     wchar_t root[MAX_PATH]{}; GetEnvironmentVariableW(L"LOCALAPPDATA", root, MAX_PATH);
     std::wstring dir = std::wstring(root) + L"\\Vareon"; CreateDirectoryW(dir.c_str(), nullptr); return dir + L"\\" + name;
@@ -96,7 +104,7 @@ static Module* editing;
 static void Save(bool load) {
     wchar_t root[MAX_PATH]{}; if (!GetEnvironmentVariableW(L"LOCALAPPDATA", root, MAX_PATH)) return;
     std::wstring dir = std::wstring(root) + L"\\Vareon"; CreateDirectoryW(dir.c_str(), nullptr);
-    if (load) for (int i = 0; i < 15; ++i) for (Place& p : mods[i].places) p = defaults[i];
+    if (load) for (int i = 0; i < 20; ++i) for (Place& p : mods[i].places) p = defaults[i];
     FILE* file = nullptr; if (_wfopen_s(&file, (dir + L"\\client-v2.cfg").c_str(), load ? L"r" : L"w") || !file) return;
     int sn = snap;
     if (!load) fprintf(file, "%d %d %d\n", layout, sn, grid);
@@ -113,7 +121,7 @@ static void Save(bool load) {
     for (int i = 0; i < 7; ++i) entry(i);
     FILE* extra = nullptr;
     if (!_wfopen_s(&extra, VareonFile(L"hud-extra.txt").c_str(), load ? L"r" : L"w") && extra) {
-        for (int i = 11; i < 15; ++i) {
+        for (int i = 11; i < 20; ++i) {
             Module& m = mods[i]; int on = m.on, back = m.background;
             if (!load) fprintf(extra, "%d %d\n", on, back); else if (fscanf_s(extra, "%d %d", &on, &back) == 2) { m.on = on; m.background = back; }
             for (Place& p : m.places) {
@@ -122,6 +130,12 @@ static void Save(bool load) {
             }
         }
         fclose(extra);
+    }
+    FILE* more = nullptr;
+    if (!_wfopen_s(&more, (dir + L"\\music-extra.txt").c_str(), load ? L"r" : L"w") && more) {
+        int artist = mods[5].artist, times = mods[5].times, nether = mods[11].nether;
+        if (!load) fprintf(more, "%d %d %d", artist, times, nether); else if (fscanf_s(more, "%d %d %d", &artist, &times, &nether) >= 2) { mods[11].nether = nether; mods[5].artist = artist; mods[5].times = times; }
+        fclose(more);
     }
     Module& music = mods[5]; int b[3] = {music.artwork, music.progress, music.buttons};
     if (!load) fprintf(file, "%d %d %d\n", b[0], b[1], b[2]);
@@ -220,41 +234,63 @@ static void Settings(Module& m) {
     ImGui::SliderFloat("Opacity", &m.p().opacity, 0.1f, 1.0f, "%.2f");
     if (&m != &mods[4]) ImGui::Checkbox("Background", &m.background);
     if (&m == &mods[1]) ImGui::Checkbox("24-hour time", &m.hours24);
-    if (&m == &mods[5]) { ImGui::Checkbox("Album artwork", &m.artwork); ImGui::Checkbox("Progress bar", &m.progress); ImGui::Checkbox("Playback buttons", &m.buttons);
+    if (&m == &mods[11]) ImGui::Checkbox("Nether and Overworld conversion", &m.nether);
+    if (&m == &mods[5]) { ImGui::Checkbox("Artist name", &m.artist); ImGui::Checkbox("Timestamps", &m.times); ImGui::Checkbox("Album artwork", &m.artwork); ImGui::Checkbox("Progress bar", &m.progress); ImGui::Checkbox("Playback buttons", &m.buttons);
         ImGui::TextUnformatted("Playback buttons can be clicked while the Vareon menu is open."); }
     if (&m == &mods[3]) { ImGui::Checkbox("WASD", &m.wasd); ImGui::Checkbox("Space bar", &m.space); ImGui::Checkbox("Mouse buttons", &m.mouse); }
     if (&m == &mods[6]) { ImGui::Combo("Mode", &m.mode, "Toggle (tap sprint key)\0Hold (normal sprint)\0Always sprint\0"); ImGui::Checkbox("Show state", &m.showState);
         char name[64] = "unknown"; GetKeyNameTextA(MapVirtualKeyA(sprintKey, MAPVK_VK_TO_VSC) << 16, name, 64);
         ImGui::Text("Your sprint key: %s", name); }
-    if (ImGui::Button("Reset to defaults")) { m.p().scale = 1; m.p().opacity = 0.25f; m.background = m.hours24 = m.artwork = m.progress = m.buttons = m.wasd = m.space = m.mouse = m.showState = true; m.mode = 0; }
+    if (ImGui::Button("Reset to defaults")) { m.p().scale = 1; m.p().opacity = 0.25f; m.nether = false; m.background = m.hours24 = m.artist = m.times = m.artwork = m.progress = m.buttons = m.wasd = m.space = m.mouse = m.showState = true; m.mode = 0; }
 }
 
 static int tab = 1; static char search[32] = "";
 static void Menu(ImVec2 screen, float u) {
+    if (long long moved = menuWheel.exchange(0)) ImGui::GetIO().AddMouseWheelEvent(0, moved / 120.0f);
+    static int page = 0; // Mods or Cosmetics
     const char* tabs[] = {"Quick Access","All","Visual","HUD","Input"};
     ImGui::SetNextWindowPos({screen.x / 2, screen.y / 2}, ImGuiCond_Always, {0.5f, 0.5f});
-    ImGui::SetNextWindowSize({736 * u, 600 * u});
+    ImGui::SetNextWindowSize({880 * u, 600 * u});
     ImGui::Begin("Vareon", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove);
     if (editing) { Settings(*editing); ImGui::End(); return; }
+    for (int i = 0; i < 2; ++i) {
+        ImGui::PushStyleColor(ImGuiCol_Button, page == i ? IM_COL32(242,242,242,255) : IM_COL32(0,0,0,0));
+        ImGui::PushStyleColor(ImGuiCol_Text, page == i ? IM_COL32(14,14,14,255) : IM_COL32(170,170,170,255));
+        if (ImGui::Button(i ? "Cosmetics" : "Mods", {132 * u, 30 * u})) page = i;
+        ImGui::PopStyleColor(2); ImGui::SameLine();
+    }
+    ImGui::NewLine(); ImGui::Separator();
+    previewOpen = false;
+    if (page == 1) {
+        previewOpen = true; vareon::cosmetics_page::Draw(u); ImGui::End(); return;
+    }
+    ImGui::BeginChild("##side", {140 * u, -ImGui::GetFrameHeight() - 12});
     for (int i = 0; i < 5; ++i) {
         ImGui::PushStyleColor(ImGuiCol_Button, tab == i ? IM_COL32(242,242,242,255) : IM_COL32(0,0,0,0));
         ImGui::PushStyleColor(ImGuiCol_Text, tab == i ? IM_COL32(14,14,14,255) : IM_COL32(170,170,170,255));
-        if (ImGui::Button(tabs[i])) tab = i;
-        ImGui::PopStyleColor(2); ImGui::SameLine();
+        if (ImGui::Button(tabs[i], {132 * u, 34 * u})) tab = i;
+        ImGui::PopStyleColor(2);
     }
-    ImGui::SetCursorPosX(420 * u);
-    if (ImGui::Button("Edit HUD")) { hudEditor = true; selected = -1; for (int i = 0; i < 15; ++i) for (int l = 0; l < 3; ++l) backup[i][l] = mods[i].places[l]; }
-    ImGui::SameLine(); ImGui::SetCursorPosX(520 * u); ImGui::SetNextItemWidth(200 * u);
+    ImGui::EndChild();
+    ImGui::SameLine();
+    ImGui::BeginGroup();
+        if (ImGui::Button("Edit HUD")) { hudEditor = true; selected = -1; for (int i = 0; i < 20; ++i) for (int l = 0; l < 3; ++l) backup[i][l] = mods[i].places[l]; }
+    ImGui::SameLine(); ImGui::SetNextItemWidth(200 * u);
     ImGui::InputTextWithHint("##search", "Search", search, sizeof(search));
+    ImGui::BeginChild("##cards", {0, -ImGui::GetFrameHeight() - 12}); // scrolls on its own
     ImVec2 origin = ImGui::GetCursorScreenPos(); int shown = 0;
     for (Module& m : mods) {
         std::string name = m.name, find = search;
         for (char& c : name) c = (char)tolower(c);
         for (char& c : find) c = (char)tolower(c);
         if (name.find(find) == std::string::npos || (tab == 0 && !m.pinned) || (tab > 1 && std::string(m.category) != tabs[tab])) continue;
+        if (&m == &mods[16] || &m == &mods[17]) continue;
         Card(m, {origin.x + (shown % 2) * 352 * u, origin.y + (8 + (shown / 2) * 60) * u}, u); ++shown;
     }
     if (!shown) ImGui::TextUnformatted("No modules here");
+    else { ImGui::SetCursorScreenPos(origin); ImGui::Dummy({1, (8 + ((shown + 1) / 2) * 60) * u}); }
+    ImGui::EndChild();
+    ImGui::EndGroup();
     char keyName[64] = "?", label[96]; UINT scan = MapVirtualKeyA(menuVk, MAPVK_VK_TO_VSC_EX);
     GetKeyNameTextA(((scan & 0xFF) << 16) | ((scan & 0xE000) ? 1 << 24 : 0), keyName, 64);
     snprintf(label, 96, bindingMenu ? "Press a key (Esc cancels)###bind" : "Menu key: %s###bind", keyName);
@@ -539,7 +575,7 @@ static void Music(Module& m, float k, ImVec2 screen, ImVec2& at, ImVec2& size) {
     ImVec2 start = P(left, 6);
     d->AddText(ImGui::GetFont(), 18 * k, {start.x - shift, start.y}, white, title, nullptr, 0, &clip);
     if (titleWidth > room) d->AddText(ImGui::GetFont(), 18 * k, {start.x - shift + loop, start.y}, white, title, nullptr, 0, &clip);
-    if (t.session) d->AddText(ImGui::GetFont(), 15 * k, P(left, 28), grey, t.artist.empty() ? "Unknown artist" : t.artist.c_str(), nullptr, 0, &clip);
+    if (t.session && m.artist) d->AddText(ImGui::GetFont(), 15 * k, P(left, 28), grey, t.artist.empty() ? "Unknown artist" : t.artist.c_str(), nullptr, 0, &clip);
     bool usable = menuOpen || !InGame();
     overMusic = !menuOpen && usable && ImGui::IsMouseHoveringRect(at, {at.x + size.x, at.y + size.y}, false);
     bool clicked = usable && !hudEditor && io.MouseClicked[0] && !io.WantCaptureMouse;
@@ -551,8 +587,8 @@ static void Music(Module& m, float k, ImVec2 screen, ImVec2& at, ImVec2& size) {
         char now[16] = "--:--", end[16] = "--:--";
         if (t.length > 0) { auto clock = [](char* out, int v) { if (v >= 3600) snprintf(out, 16, "%d:%02d:%02d", v / 3600, v / 60 % 60, v % 60); else snprintf(out, 16, "%d:%02d", v / 60, v % 60); };
             clock(now, (int)t.position); clock(end, (int)t.length); }
-        d->AddText(ImGui::GetFont(), 13 * k, P(8, y + 5), grey, now);
-        d->AddText(ImGui::GetFont(), 13 * k, P(8 + width - 30, y + 5), grey, end);
+        if (m.times) d->AddText(ImGui::GetFont(), 13 * k, P(8, y + 5), grey, now);
+        if (m.times) d->AddText(ImGui::GetFont(), 13 * k, P(8 + width - 30, y + 5), grey, end);
         d->AddCircleFilled(P(8 + width * done, y + 2), 5 * k, white);
         static bool seeking = false; static double target = 0;
         if (t.canSeek && t.length > 0 && over(8, y - 8, 8 + width, y + 14)) seeking = true;
@@ -585,6 +621,7 @@ static void Element(int i, ImVec2 screen, float u, ImVec2& at, ImVec2& size) {
     if (i == 1) { time_t t = time(nullptr); tm local{}; localtime_s(&local, &t); strftime(text, 32, m.hours24 ? "%H:%M" : "%I:%M %p", &local); }
     if (i == 2) snprintf(text, 32, "%d | %d CPS", cps, rcps);
     if (i == 11) { float x, y, z; if (vareon::sdk::Position(x, y, z)) snprintf(text, 96, "XYZ: %d, %d, %d", (int)floorf(x), (int)floorf(y + 0.01f), (int)floorf(z)); else snprintf(text, 32, "XYZ: -"); }
+    if (i == 11 && m.nether) { float x, y, z; if (vareon::sdk::Position(x, y, z)) { size_t used = strlen(text); snprintf(text + used, sizeof(text) - used, "\nNether: %d, %d\nOverworld: %d, %d", (int)floorf(x / 8), (int)floorf(z / 8), (int)floorf(x * 8), (int)floorf(z * 8)); } }
     if (i == 12) {
         float yaw; const char* names[] = {"South (+Z)", "South West", "West (-X)", "North West", "North (-Z)", "North East", "East (+X)", "South East"};
         snprintf(text, 32, "%s", vareon::sdk::Facing(yaw) ? names[((int)floorf(yaw / 45 + 0.5f) % 8 + 8) % 8] : "Direction: -");
@@ -598,6 +635,12 @@ static void Element(int i, ImVec2 screen, float u, ImVec2& at, ImVec2& size) {
         snprintf(text, 32, "%.1f blocks/s", speed);
     }
     if (i == 14) { static const ULONGLONG start = GetTickCount64(); ULONGLONG t = (GetTickCount64() - start) / 1000; snprintf(text, 32, "%llu:%02llu:%02llu", t / 3600, t / 60 % 60, t % 60); }
+    if (i == 18) { // walked this session; jumps of 20 blocks or more are teleports
+        static float lastX, lastZ, total; static bool have; float x, y, z;
+        if (vareon::sdk::Position(x, y, z)) { float step = have ? hypotf(x - lastX, z - lastZ) : 0; if (step < 20) total += step; lastX = x; lastZ = z; have = true; } else have = false;
+        snprintf(text, 32, "Walked: %.0f m", total);
+    }
+    if (i == 19) { SYSTEM_POWER_STATUS power{}; if (GetSystemPowerStatus(&power) && power.BatteryLifePercent <= 100) snprintf(text, 32, "Battery: %d%%%s", power.BatteryLifePercent, power.ACLineStatus == 1 ? " +" : ""); else snprintf(text, 32, "Battery: -"); }
     if (i == 6) snprintf(text, 32, "%s", !m.showState ? "Sprint" : sprinting ? "Sprint: On" : "Sprint: Off");
     ImVec2 t = ImGui::GetFont()->CalcTextSizeA(18 * k, 10000, 0, i == 3 ? "W" : text);
     float line = t.y + 8 * k, rows = (m.wasd ? 72.f : 0) + (m.space ? 36.f : 0) + (m.mouse ? 36.f : 0);
@@ -621,11 +664,43 @@ static void Element(int i, ImVec2 screen, float u, ImVec2& at, ImVec2& size) {
     }
 }
 
+// Shown while Tab is held, centred at the top. Gets wider as more players join.
+static void TabList(ImVec2 screen, float u) {
+    std::vector<vareon::sdk::Player> list = vareon::sdk::Players();
+    if (list.empty()) return;
+    std::sort(list.begin(), list.end(), [](const auto& a, const auto& b) { return a.self != b.self ? a.self : a.name < b.name; });
+    static const ImU32 colours[] = {IM_COL32(0,0,0,255), IM_COL32(0,0,170,255), IM_COL32(0,170,0,255), IM_COL32(0,170,170,255), IM_COL32(170,0,0,255), IM_COL32(170,0,170,255), IM_COL32(255,170,0,255), IM_COL32(170,170,170,255),
+        IM_COL32(85,85,85,255), IM_COL32(85,85,255,255), IM_COL32(85,255,85,255), IM_COL32(85,255,255,255), IM_COL32(255,85,85,255), IM_COL32(255,85,255,255), IM_COL32(255,255,85,255), IM_COL32(255,255,255,255), IM_COL32(221,214,5,255),
+        IM_COL32(227,212,209,255), IM_COL32(206,202,202,255), IM_COL32(68,58,59,255), IM_COL32(151,22,7,255), IM_COL32(180,104,77,255), IM_COL32(222,177,45,255), IM_COL32(71,160,54,255), IM_COL32(44,186,168,255), IM_COL32(33,73,123,255), IM_COL32(154,92,198,255)};
+    Place& p = mods[15].p(); float size = 18 * p.scale * u, row = size + 6 * u, face = size, column = 180 * p.scale * u;
+    for (const auto& e : list) column = (std::max)(column, ImGui::GetFont()->CalcTextSizeA(size, 10000, 0, e.name.c_str()).x + face + 24 * u);
+    int count = (int)list.size(), columns = (std::min)((count + 9) / 10, 5), rows = (count + columns - 1) / columns;
+    ImVec2 at{(screen.x - column * columns) / 2, 40 * u};
+    ImDrawList* d = ImGui::GetBackgroundDrawList();
+    char title[32]; snprintf(title, sizeof(title), "Players: %d", count);
+    d->AddText(ImGui::GetFont(), size, {(screen.x - ImGui::GetFont()->CalcTextSizeA(size, 10000, 0, title).x) / 2, at.y - 8 * u - row}, IM_COL32_WHITE, title);
+    if (mods[15].background) d->AddRectFilled({at.x - 8 * u, at.y - 8 * u}, {at.x + column * columns + 8 * u, at.y + rows * row + 8 * u}, IM_COL32(40,40,40,(int)(255 * p.opacity)), 8 * u);
+    for (int i = 0; i < count; ++i) {
+        const auto& e = list[i];
+        ImVec2 c{at.x + (i / rows) * column, at.y + (i % rows) * row};
+        if (e.self) d->AddRectFilled(c, {c.x + column - 4 * u, c.y + row - 2 * u}, IM_COL32(0,0,0,255), 4 * u);
+        float px = face / 8, fx = c.x + 4 * u, fy = c.y + 2 * u;
+        if (e.hasFace) for (int y = 0; y < 8; ++y) for (int x = 0; x < 8; ++x)
+            d->AddRectFilled({fx + x * px, fy + y * px}, {fx + (x + 1) * px, fy + (y + 1) * px}, e.face[y * 8 + x]);
+        const char* codes = "0123456789abcdefghijmnpqstu"; const char* code = e.colour ? strchr(codes, e.colour) : nullptr;
+        int colour = code ? (int)(code - codes) : 15;
+        d->AddText(ImGui::GetFont(), size, {fx + face + 8 * u, fy}, colours[colour], e.name.c_str());
+    }
+}
+
 // Only the music player shows over menus; the rest appear during gameplay
+// From the camera where possible; otherwise from counting presses of the perspective key
+static bool ThirdPersonView() { int camera = vareon::sdk::ThirdPerson(); return camera < 0 ? view != 0 : camera == 1; }
+
 static void Hud(ImVec2 screen, float u, bool gameplay) {
     ImVec2 at, size; overMusic = false;
-    for (int i = 0; i < 15; ++i)
-        if (IsHud(i) && mods[i].on && (gameplay || i == 5) && !(i == 6 && !mods[6].showState)) {
+    for (int i = 0; i < 20; ++i)
+        if (IsHud(i) && mods[i].on && (gameplay || i == 5) && !(i == 6 && !mods[6].showState) && !(i == 4 && ThirdPersonView())) {
             layer = i == 5 ? ImGui::GetForegroundDrawList() : ImGui::GetBackgroundDrawList();
             Element(i, screen, u, at, size);
         }
@@ -634,7 +709,7 @@ static void Hud(ImVec2 screen, float u, bool gameplay) {
 static float Clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
 
 static void CloseEditor(bool keep) {
-    if (!keep) for (int i = 0; i < 15; ++i) for (int l = 0; l < 3; ++l) mods[i].places[l] = backup[i][l];
+    if (!keep) for (int i = 0; i < 20; ++i) for (int l = 0; l < 3; ++l) mods[i].places[l] = backup[i][l];
     hudEditor = false; Save(false);
 }
 
@@ -650,7 +725,7 @@ static void Editor(ImVec2 screen, float u) {
     if (!io.MouseDown[0]) dragging = false;
     static bool resizing, leftSide, topSide; static ImVec2 anchor; static float startDistance, startScale;
     if (!io.MouseDown[0]) resizing = false;
-    for (int i = 0; i < 15; ++i) {
+    for (int i = 0; i < 20; ++i) {
         if (!IsHud(i) || !mods[i].on || i == 7 || (i == 6 && !mods[6].showState)) continue;
         ImVec2 at, size; layer = ImGui::GetForegroundDrawList(); Element(i, screen, u, at, size);
         ImVec2 end{at.x + size.x, at.y + size.y};
@@ -693,7 +768,7 @@ static void Editor(ImVec2 screen, float u) {
         if (ImGui::Button("Reset element")) p = defaults[selected];
     } else ImGui::TextUnformatted("Drag an enabled element to move it");
     ImGui::Separator();
-    if (ImGui::Button("Reset layout")) for (int i = 0; i < 15; ++i) mods[i].p() = defaults[i];
+    if (ImGui::Button("Reset layout")) for (int i = 0; i < 20; ++i) mods[i].p() = defaults[i];
     ImGui::SameLine(); if (ImGui::Button("Cancel")) CloseEditor(false);
     ImGui::SameLine(); if (ImGui::Button("Save")) CloseEditor(true);
     ImGui::End();
@@ -711,6 +786,7 @@ static bool STDMETHODCALLTYPE OnMouse(IGameInputReading* reading, GameInputMouse
     int64_t* value[4] = {&m->positionX, &m->positionY, &m->wheelX, &m->wheelY};
     bool zoomWheel = !menuOpen && vareon::zoom::TakesWheel();
     if (zoomWheel && axes[3].started) vareon::zoom::Scrolled(*value[3] - axes[3].last);
+    if (menuOpen && axes[3].started) menuWheel += *value[3] - axes[3].last;
     double speed = vareon::zoom::Sensitivity();
     for (int i = 0; i < 4; ++i) *value[i] = axes[i].Filter(*value[i], menuOpen ? 0 : i < 2 ? speed : zoomWheel ? 0 : 1);
     if (menuOpen || overMusic) m->buttons = static_cast<GameInputMouseButtons>(0);
@@ -781,6 +857,7 @@ static bool Setup(IDXGISwapChain* chain, ID3D12CommandQueue* q) {
     DXGI_SWAP_CHAIN_DESC sc{}; chain->GetDesc(&sc); game = sc.OutputWindow; format = sc.BufferDesc.Format;
     if (!game) EnumWindows([](HWND h, LPARAM) -> BOOL { DWORD pid; GetWindowThreadProcessId(h, &pid);
         if (pid == GetCurrentProcessId() && IsWindowVisible(h)) { game = h; return FALSE; } return TRUE; }, 0);
+    vareon::game_icon::Apply(game);
     D3D12_DESCRIPTOR_HEAP_DESC r{D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 1}, s{D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 32, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE};
     if (FAILED(chain->GetDevice(IID_PPV_ARGS(&device))) ||
         FAILED(device->CreateDescriptorHeap(&r, IID_PPV_ARGS(&rtv))) || FAILED(device->CreateDescriptorHeap(&s, IID_PPV_ARGS(&srv))) ||
@@ -812,6 +889,13 @@ static bool Setup(IDXGISwapChain* chain, ID3D12CommandQueue* q) {
     state = 1; return true;
 }
 
+// Every few seconds the game is asked for your skin, so the launcher can show the one you're wearing
+static bool ShareSkinDue(bool inGame) {
+    if (!inGame || GetTickCount64() % 5000 >= 1200) return false;
+    for (const auto& p : vareon::sdk::Players()) if (p.self) vareon::capes::ShareSkin(p.skin);
+    return true;
+}
+
 static void Frame(IDXGISwapChain* chain) {
     static bool broken; ID3D12CommandQueue* q = queue;
     if (broken || !q || !Setup(chain, q)) return;
@@ -820,6 +904,7 @@ static void Frame(IDXGISwapChain* chain) {
     if (!buffer) return;
     D3D12_RESOURCE_DESC desc = buffer->GetDesc();
     if (desc.Format != format) { buffer->Release(); return; }
+    vareon::capes::Poll();
     bool inGame = InGame();
     menuAllowed = inGame || menuOpen;
     if (menuKey.exchange(false) && (menuOpen || inGame)) { menuOpen = !menuOpen; if (menuOpen) { editing = nullptr; tab = 1; search[0] = 0; } else if (hudEditor) CloseEditor(true); else Save(false); }
@@ -840,7 +925,7 @@ static void Frame(IDXGISwapChain* chain) {
     if (Pressed(VK_F3) && inGame) mods[7].on = !mods[7].on;
     adapterId = device->GetAdapterLuid(); if (menuOpen) overMusic = false;
     if (menuOpen && hudEditor) Editor(screen, u);
-    else { if (menuOpen) Menu(screen, u); Hud(screen, u, inGame || menuOpen); }
+    else { if (menuOpen) Menu(screen, u); else menuWheel = 0; Hud(screen, u, inGame || menuOpen); bool tab = mods[15].on && inGame && !menuOpen && Down(VK_TAB); bool skinDue = ShareSkinDue(inGame); vareon::sdk::WantPlayers(tab || skinDue || (menuOpen && previewOpen)); if (!menuOpen) previewOpen = false; if (tab) TabList(screen, u); }
     if (menuOpen && !hudEditor && ImGui::IsMouseReleased(0)) Save(false);
     ImGui::Render();
     allocator->Reset(); list->Reset(allocator, nullptr);
@@ -891,7 +976,7 @@ static DWORD WINAPI Run(LPVOID) {
     return 0;
 }
 
-static DWORD WINAPI GameAccess(LPVOID self) { vareon::sdk::Start(static_cast<HMODULE>(self)); return 0; }
+static DWORD WINAPI GameAccess(LPVOID self) { vareon::capes::Start(static_cast<HMODULE>(self)); vareon::sdk::Start(static_cast<HMODULE>(self)); return 0; }
 
 BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH)

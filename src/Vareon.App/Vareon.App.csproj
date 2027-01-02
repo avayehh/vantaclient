@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <Version>0.17.0</Version>
+    <Version>0.19.0</Version>
+    <ApplicationIcon>../../assets/brand/vareon.ico</ApplicationIcon>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <Platforms>x64</Platforms><RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <UseWinUI>true</UseWinUI><WindowsPackageType>None</WindowsPackageType>
@@ -14,7 +15,8 @@
     <ProjectReference Include="../Vareon.Core/Vareon.Core.csproj" />
     <None Include="../../native/Vareon.dll" Link="Vareon.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('../../native/Vareon.dll')" />
     <None Include="../../native/versions/*.json" LinkBase="versions" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../assets/cosmetics/vareon_cape.png" Link="vareon_cape.png" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../assets/nocross/**" LinkBase="nocross" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../assets/cosmetics/capes/*" LinkBase="capes" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../assets/brand/vareon.ico" Link="vareon.ico" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../assets/brand/vareon-logo.png" Link="vareon-logo.png" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

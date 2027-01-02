@@ -29,7 +29,12 @@ public sealed partial class MainWindow : Window
             p.IsMaximizable = false;
             p.SetBorderAndTitleBar(false, false);
         }
+        var brand = Path.Combine(AppContext.BaseDirectory, "vareon.ico");
+        if (File.Exists(brand)) AppWindow.SetIcon(brand);
+        var logo = Path.Combine(AppContext.BaseDirectory, "vareon-logo.png");
+        if (File.Exists(logo)) PlayLogo.Source = new Microsoft.UI.Xaml.Media.Imaging.BitmapImage(new Uri(logo));
         RemoveFrame();
+        LoadServers();
         MatchFrame();
         Round();
         AppWindow.Changed += (_, change) => { if (change.DidSizeChange) Round(); };
@@ -113,6 +118,22 @@ public sealed partial class MainWindow : Window
         GameText.Text = Selected is { } i ? $"{i.Edition} {i.Version}" : "Minecraft not found";
         GameDetail.Text = ClientState();
         LaunchButton.IsEnabled = Selected is not null;
+        ListVersions();
+    }
+
+    // The arrow beside Launch: the same choice as the Versions page
+    void ListVersions()
+    {
+        var menu = new MenuFlyout();
+        for (var index = 0; index < _installs.Count; index++)
+        {
+            var choice = index;
+            var item = new RadioMenuFlyoutItem { Text = $"{_installs[index].Edition} {_installs[index].Version}", GroupName = "version", IsChecked = index == Installs.SelectedIndex };
+            item.Click += (_, _) => Installs.SelectedIndex = choice;
+            menu.Items.Add(item);
+        }
+        VersionMenu.Flyout = menu;
+        VersionMenu.IsEnabled = _installs.Count > 0;
     }
 
     string ClientState() =>
@@ -135,14 +156,24 @@ public sealed partial class MainWindow : Window
         if (sender is Button { Tag: string uri }) await Windows.System.Launcher.LaunchUriAsync(new Uri(uri));
     }
 
-    async void OnLaunch(object sender, RoutedEventArgs e)
+    async void OnLaunch(object sender, RoutedEventArgs e) => await StartGameAsync(null);
+
+    // join is a server to connect to once the game is up
+    async Task StartGameAsync(Server? join)
     {
-        if (Selected is not { } install) return;
+        if (Selected is not { } install) { GameDetail.Text = "No Minecraft installation is selected"; return; }
+        if (!LaunchButton.IsEnabled) return; // a launch is already in progress
+        if (join is not null && GameWindow.Running(install))
+        {
+            try { await JoinAsync(install, join); }
+            catch (Exception ex) { GameDetail.Text = "Couldn’t join: " + ex.Message; }
+            return;
+        }
         if (GameWindow.AlreadyInjected(install)) { GameDetail.Text = "Minecraft is already running with Vareon"; return; }
         LaunchButton.IsEnabled = false;
         try
         {
-            var note = ApplyFpsUncap() + ApplyCrosshair();
+            var note = ApplyFpsUncap() + RemoveCrosshairPack();
             if (note != "") GameDetail.Text = note;
             if (!await _game.LaunchAsync(install)) GameDetail.Text = "Windows couldn’t start Minecraft. Try starting it from the Start menu.";
             else
@@ -150,6 +181,7 @@ public sealed partial class MainWindow : Window
                 GameDetail.Text = "Waiting for the Minecraft window…";
                 if (_vm.Settings.MinimizeAfterLaunch && AppWindow.Presenter is OverlappedPresenter p) p.Minimize();
                 GameDetail.Text = await GameWindow.PrepareAsync(install, _vm.Settings.InjectTestDll);
+                if (join is not null && GameWindow.Running(install)) await JoinAsync(install, join);
                 if (_vm.Settings.DiscordPresence) _ = DiscordPresence.RunAsync(_vm.Settings.DiscordAppId);
                 if (_vm.Settings.CloseAfterLaunch) { Close(); return; }
             }
@@ -189,6 +221,7 @@ public sealed partial class MainWindow : Window
         CosmeticsPage.Visibility = page == "Cosmetics" ? Visibility.Visible : Visibility.Collapsed;
         NewsPage.Visibility = page == "News" ? Visibility.Visible : Visibility.Collapsed;
         if (page == "News") LoadNews();
+        ShowCosmetics(page == "Cosmetics");
         Pending.Visibility = page is "Cosmetics" or "Skin Changer" or "Play" or "Versions" or "Settings" ? Visibility.Collapsed : Visibility.Visible;
         Pending.Text = page + " isn’t built yet";
     }

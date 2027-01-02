@@ -8,3 +8,4 @@ native/*.zip
 native/imgui-*/
 native/gameinput/
 native/minhook-*/
+native/entt-*/

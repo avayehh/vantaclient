@@ -2,18 +2,21 @@
 // The game layouts and the way commands are sent come from Latite Client (GPL-3.0),
 // https://github.com/LatiteClient/Latite. Rewritten for Vareon in 2026. See THIRD_PARTY_NOTICES.md.
 #include "sdk.h"
+#include "world.h"
 #include "../features/zoom_math.h"
 #include "game_string.h"
 #include "pattern.h"
 #include "version_data.h"
 #include <appmodel.h>
 #include <atomic>
+#include <vector>
 #include <chrono>
 #include <cstdarg>
 #include <cstdio>
 #include <deque>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <memory>
 #include <mutex>
 #include <sstream>
@@ -120,12 +123,179 @@ const char* SendGuarded(void* game, const std::string& command) {
 }
 
 using UpdateFn = void* (*)(void*, void*, void*, void*);
+std::atomic<void*> gameInstance{nullptr}; // for the render thread
 UpdateFn realUpdate;
 
 std::atomic<uint32_t> stateVector{0}, rotation{0};
 std::atomic<float> yawNow;
 std::atomic<float> posX, posY, posZ;
 std::atomic<ULONGLONG> posAt{0};
+
+// The tab list. Offsets and layouts from Latite.
+struct { uint32_t minecraft, session, players, selfName; } listAt{};
+std::atomic<bool> playersWanted{false}, playersSeen{false}; // seen: the tab list has been opened
+std::mutex namesLock;
+std::vector<Player> players;
+struct Raw { char name[64]; uint32_t face[64]; bool hasFace; void* entry; };
+
+bool CopyString(const void* text, char* out, size_t room) { // the game's std::string
+    size_t size = At<size_t>(const_cast<void*>(text), 16), capacity = At<size_t>(const_cast<void*>(text), 24);
+    if (!size || size > capacity || capacity > 4096) return false;
+    size_t n = size < room - 1 ? size : room - 1;
+    memcpy(out, capacity > 15 ? *static_cast<const char* const*>(text) : static_cast<const char*>(text), n); out[n] = 0;
+    return true;
+}
+
+// The 8x8 face with the hat layer over it, as RGBA
+bool CopyFace(void* entry, uint32_t (&face)[64]) {
+    __try {
+        uint8_t* skin = At<uint8_t*>(entry, 0xA0);
+        if (!skin) return false;
+        uint8_t* image = skin + 0x80;
+        uint32_t w = At<uint32_t>(image, 4), h = At<uint32_t>(image, 8);
+        const uint32_t* pixels = At<const uint32_t*>(image, 32);
+        if (!pixels || w < 64 || w > 512 || h < 32 || h > 512 || At<size_t>(image, 40) < size_t(w) * h * 4) return false;
+        uint32_t k = w / 64;
+        for (uint32_t y = 0; y < 8; ++y) for (uint32_t x = 0; x < 8; ++x) {
+            uint32_t base = pixels[(8 + y) * k * w + (8 + x) * k], hat = pixels[(8 + y) * k * w + (40 + x) * k];
+            face[y * 8 + x] = ((hat >> 24) > 127 ? hat : base) | 0xFF000000u;
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
+void* FindLevel(void* client) {
+    __try {
+        void* minecraft = At<void*>(client, listAt.minecraft);
+        void* session = minecraft ? At<void*>(minecraft, listAt.session) : nullptr;
+        if (!session || At<uint8_t>(session, 0x28) != 1) return nullptr;
+        uint8_t* control = At<uint8_t*>(session, 0x30);
+        return control && *control == 1 ? At<void*>(session, 0x40) : nullptr;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return nullptr; }
+}
+
+int CopyPlayers(void* level, Raw (&out)[100]) {
+    __try {
+        void* map = At<void*>(level, listAt.players);
+        if (!map || At<size_t>(map, 16) > 1000) return 0;
+        void* head = At<void*>(map, 8);
+        int count = 0;
+        for (void* node = At<void*>(head, 0); node != head && count < 100; node = At<void*>(node, 0)) {
+            uint8_t* entry = static_cast<uint8_t*>(node) + 32; // after the node links and id
+            if (!CopyString(entry + 0x18, out[count].name, 64)) continue;
+            out[count].hasFace = CopyFace(entry, out[count].face);
+            out[count].entry = entry;
+            ++count;
+        }
+        return count;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { listAt.players = 0; return 0; }
+}
+
+bool CopySelf(void* player, char (&out)[64]) {
+    __try { return listAt.selfName && CopyString(&At<char>(player, listAt.selfName), out, 64); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
+// The last colour code before the player's name in a tag, or 'f' (white)
+char TagColour(const std::string& tag, const std::string& name) {
+    std::string plain; std::vector<char> colours; char colour = 'f';
+    for (size_t i = 0; i < tag.size(); ++i) {
+        if (i + 2 < tag.size() && tag.compare(i, 2, "\xC2\xA7") == 0) {
+            char code = tag[i += 2];
+            // 0-9, a-j, m, n, p-u are colours; k, l and o only change the style
+            if (strchr("0123456789abcdefghijmnpqstu", code) && code) colour = code; else if (code == 'r') colour = 'f';
+        } else { plain += tag[i]; colours.push_back(colour); }
+    }
+    // the whole name, so "Al" doesn't pick up the colour of "Alex"
+    auto part = [&](size_t i) { return i < plain.size() && (isalnum((unsigned char)plain[i]) || plain[i] == '_'); };
+    for (size_t at = plain.find(name); !name.empty() && at != std::string::npos; at = plain.find(name, at + 1))
+        if ((at == 0 || !part(at - 1)) && !part(at + name.size())) return colours[at];
+    return 0;
+}
+
+// Name tags are collected as the game reads them itself, so nothing is called into the game
+std::mutex tagsLock;
+std::map<void*, std::string> tags;
+using NameTagFn = const void* (*)(void*);
+NameTagFn realNameTag;
+
+bool CopyTag(const void* tag, char (&out)[256]) {
+    __try { return tag && CopyString(tag, out, 256); }
+    __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+const void* OnNameTag(void* actor) {
+    const void* tag = realNameTag(actor);
+    char text[256];
+    // Collected from the start, so colours are already known when the list is first opened
+    if (CopyTag(tag, text) && text[0]) {
+        std::lock_guard<std::mutex> guard(tagsLock);
+        auto found = tags.find(actor);
+        if (found == tags.end()) { if (tags.size() > 500) tags.clear(); tags[actor] = text; }
+        else if (found->second != text) found->second = text;
+    }
+    return tag;
+}
+
+// Your whole skin, scaled to 64x64 (64x32 skins leave the lower half clear)
+bool CopySkin(void* entry, uint32_t* out) {
+    __try {
+        uint8_t* skin = At<uint8_t*>(entry, 0xA0);
+        if (!skin) return false;
+        uint32_t w = At<uint32_t>(skin, 0x84), h = At<uint32_t>(skin, 0x88);
+        const uint32_t* pixels = At<const uint32_t*>(skin, 0xA0);
+        if (!pixels || (w != 64 && w != 128 && w != 256) || (h != w && h != w / 2) || At<size_t>(skin, 0xA8) < size_t(w) * h * 4) return false;
+        uint32_t k = w / 64;
+        for (uint32_t y = 0; y < h / k; ++y) for (uint32_t x = 0; x < 64; ++x) out[y * 64 + x] = pixels[y * k * w + x * k];
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+}
+
+// Read-only: finds 2:1 images in your own skin data, to locate the cape image
+int FindImages(void* entry, uint32_t (&at)[8]) {
+    int count = 0;
+    __try {
+        uint8_t* skin = At<uint8_t*>(entry, 0xA0);
+        for (uint32_t off = 0x80; skin && off < 0x280 && count < 8; off += 8) {
+            uint32_t w = At<uint32_t>(skin, off + 4), h = At<uint32_t>(skin, off + 8);
+            if (w >= 16 && w <= 1024 && h >= 16 && h <= 1024 && At<size_t>(skin, off + 40) == size_t(w) * h * 4) at[count++] = off; // any picture
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    return count;
+}
+
+void ReadPlayers(void* client, void* self) {
+    static ULONGLONG last; static Raw raw[100]; static bool logged;
+    if (!playersWanted || !listAt.players || GetTickCount64() - last < 200) return; // only while the list is open
+    if (!logged) Log("Tab list: reading players");
+    last = GetTickCount64();
+    void* level = FindLevel(client);
+    int count = level ? CopyPlayers(level, raw) : 0;
+    if (!logged) { logged = true; Log("Tab list: first read finished"); }
+    char me[64]{}; bool known = CopySelf(self, me);
+    std::vector<Player> next(count);
+    for (int i = 0; i < count; ++i) {
+        Player& p = next[i]; p.name = raw[i].name; p.self = known && p.name == me; p.hasFace = raw[i].hasFace;
+        memcpy(p.face, raw[i].face, sizeof(p.face));
+        if (p.self) { p.skin.assign(4096, 0); if (!CopySkin(raw[i].entry, p.skin.data())) p.skin.clear(); }
+        static bool probed;
+        if (p.self && !probed) {
+            probed = true; uint32_t at[8]; int found = FindImages(raw[i].entry, at);
+            for (int j = 0; j < found; ++j) Log("Cape probe: image at +0x%X", at[j]);
+            Log("Cape probe: %d found", found);
+        }
+        // Remembered by name, so it stays after that player is out of sight
+        static std::map<std::string, char> known;
+        std::lock_guard<std::mutex> guard(tagsLock);
+        for (const auto& tag : tags) if (char found = TagColour(tag.second, p.name)) {
+            if (known.size() > 2000) known.clear();
+            known[p.name] = found;
+            if (found != 'f') break; // a coloured tag wins over a plain one
+        }
+        if (auto seen = known.find(p.name); seen != known.end()) p.colour = seen->second;
+    }
+    std::lock_guard<std::mutex> guard(namesLock);
+    players = std::move(next);
+}
 
 void ReadPosition(void* game) {
     if (!stateVector) return;
@@ -138,6 +308,7 @@ void ReadPosition(void* game) {
         if (!client) return;
         void* player = Virtual<void*>(client, layout.getLocalPlayer);
         if (!player) return;
+        ReadPlayers(client, player);
         const float* p = At<float*>(player, stateVector);
         if (!p || !(p[0] > -4e7f && p[0] < 4e7f && p[1] > -1e5f && p[1] < 1e5f && p[2] > -4e7f && p[2] < 4e7f)) return;
         posX = p[0]; posY = p[1] - 1.62f; posZ = p[2]; posAt = GetTickCount64(); // stored at eye height
@@ -147,6 +318,7 @@ void ReadPosition(void* game) {
 
 void* OnUpdate(void* game, void* b, void* c, void* d) {
     void* result = realUpdate(game, b, c, d);
+    gameInstance = game;
     if (ready) ReadPosition(game);
     std::string command;
     {
@@ -182,8 +354,20 @@ const char* ApplyZoomGuarded(void* levelRenderer, float factor) {
 
 UpdateFn realRenderLevel;
 
+void* PrimaryClient() {
+    void* game = gameInstance;
+    if (!game) return nullptr;
+    __try {
+        auto& clients = At<std::map<uint8_t, ClientEntry>>(game, layout.clients);
+        if (clients.size() > 4) return nullptr;
+        for (auto& entry : clients) if (entry.first == 0) return entry.second.instance.get();
+        return nullptr;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return nullptr; }
+}
+
 void* OnRenderLevel(void* levelRenderer, void* b, void* c, void* d) {
     void* result = realRenderLevel(levelRenderer, b, c, d);
+    if (CapesAvailable()) if (const char* problem = DrawWorld(levelRenderer, b, PrimaryClient())) Log("Capes stopped: %s", problem);
     static float current = 1; static auto last = std::chrono::steady_clock::now();
     auto now = std::chrono::steady_clock::now();
     float seconds = std::chrono::duration<float>(now - last).count(); last = now;
@@ -278,24 +462,94 @@ void StartSprint(Data& data) {
 }
 
 // Hiding the game's crosshair. Hook and signatures from Flarial (AGPL-3.0), see THIRD_PARTY_NOTICES.md
-std::atomic<bool> cursorReady{false}, hideCursor{false};
+std::atomic<bool> hideCursor{false};
 using CursorFn = void* (*)(void*, void*, void*, void*, uintptr_t, void*);
 CursorFn realCursor;
 void* OnCursor(void* self, void* context, void* client, void* owner, uintptr_t pass, void* area) {
     return hideCursor ? nullptr : realCursor(self, context, client, owner, pass, area);
 }
 
-// The launcher reads this file and leaves out its resource pack when the hook works
-void StartCursor(Data& data) {
-    for (const char* name : {"HudCursorRenderer::render", "HudCursorRenderer::renderOld"}) {
-        const uint8_t* at = Find(name, data[name], [](const uint8_t* m) { return m; });
-        if (at && Hook(at, reinterpret_cast<void*>(&OnCursor), realCursor)) { cursorReady = true; break; }
-    }
-    wchar_t root[MAX_PATH]{}; GetEnvironmentVariableW(L"LOCALAPPDATA", root, MAX_PATH);
-    std::ofstream((std::wstring(root) + L"\\Vareon\\crosshair-hook.txt").c_str()) << (cursorReady ? 1 : 0);
+// The HUD is a tree of controls. The crosshair is one of them, so it can simply be moved off the screen.
+// ScreenView::setupAndRender and the control layout are from Latite.
+struct Control {
+    char head[0x10]; float position[2]; uint64_t flags; std::string name; float relative[2], bounds[2];
+    char middle[0x98 - 0x50]; std::vector<std::shared_ptr<Control>> children;
+};
+static_assert(offsetof(Control, children) == 0x98);
+using ScreenFn = void* (*)(void*, void*, void*, void*);
+ScreenFn realScreen;
+std::atomic<bool> screenBroken{false};
+
+Control* FindControl(Control* from, const char* name, int depth) {
+    if (!from || depth > 12) return nullptr;
+    if (from->name == name) return from;
+    if (from->children.size() > 500) return nullptr;
+    for (const auto& child : from->children)
+        if (Control* found = FindControl(child.get(), name, depth + 1)) return found;
+    return nullptr;
+}
+bool MoveCrosshair(void* view) {
+    static float position[2], relative[2];
+    __try {
+        uint8_t* tree = At<uint8_t*>(view, 0x50);
+        Control* root = tree ? At<Control*>(tree, 8) : nullptr;
+        if (!root || !(root->name == "hud_screen")) return false;
+        Control* crosshair = FindControl(root, "cursor_renderer", 0);
+        if (!crosshair) return false;
+        const bool moved = crosshair->relative[0] < -9000;
+        if (hideCursor) {
+            if (!moved) for (int i = 0; i < 2; ++i) { position[i] = crosshair->position[i]; relative[i] = crosshair->relative[i]; }
+            for (int i = 0; i < 2; ++i) crosshair->position[i] = crosshair->relative[i] = -10000;
+        } else if (moved) {
+            for (int i = 0; i < 2; ++i) { crosshair->position[i] = position[i]; crosshair->relative[i] = relative[i]; }
+            crosshair->flags |= 1; // ask the game to lay it out again
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { screenBroken = true; return false; }
+}
+void* OnScreen(void* view, void* context, void* c, void* d) {
+    static std::atomic<bool> seen{false};
+    if (!screenBroken && MoveCrosshair(view) && !seen.exchange(true)) Log("Crosshair: found in the HUD");
+    return realScreen(view, context, c, d);
 }
 
-void Unavailable(const std::string& why) { SetStatus(why); SetZoomStatus(why); }
+// Two ways to hide the game's crosshair; either is enough
+void StartCursor(Data& data) {
+    const uint8_t* screen = Find("ScreenView::setupAndRender", data["ScreenView::setupAndRender"], [](const uint8_t* m) { return Relative(m, 1); });
+    if (screen && Hook(screen, reinterpret_cast<void*>(&OnScreen), realScreen)) Log("Crosshair: watching the HUD");
+    for (const char* name : {"HudCursorRenderer::render", "HudCursorRenderer::renderOld"}) {
+        const uint8_t* at = Find(name, data[name], [](const uint8_t* m) { return m; });
+        if (at && Hook(at, reinterpret_cast<void*>(&OnCursor), realCursor)) break;
+    }
+}
+
+// Pack switching while in a world isn't built. This only records which of the published signatures
+// (Flarial's, for older versions) still match, so vareon.log shows what is missing.
+void ProbePacks(Data& data) {
+    for (const auto& entry : data)
+        if (entry.first.rfind("probe:", 0) == 0) Find(entry.first.c_str(), entry.second, [](const uint8_t* m) { return m; });
+}
+
+// Capes need the two hooks above (the game object and the render call) and four renderer functions
+void StartCapes(Data& data) {
+    auto fail = [](const char* why) { WorldUnavailable(why); Log("Capes: %s", why); };
+    if (!realRenderLevel || !realUpdate) { fail("Unavailable on this version (see vareon.log)"); return; }
+    WorldAccess access{};
+    access.levelRendererPlayer = camera.player; access.getLocalPlayer = layout.getLocalPlayer;
+    if (!Numbers(data, {{"ScreenContext::shaderColor", &access.shaderColour}, {"ScreenContext::tessellator", &access.tessellator},
+        {"LevelRendererPlayer::origin", &access.origin}, {"ClientInstance::minecraft", &access.minecraft},
+        {"Minecraft::timer", &access.timer}, {"Actor::stateVector", &access.stateVector}})) { fail("Unavailable: bad version data"); return; }
+    auto here = [](const uint8_t* m) { return m; };
+    access.begin = Find("Tessellator::begin", data["Tessellator::begin"], here);
+    access.vertex = Find("Tessellator::vertex", data["Tessellator::vertex"], here);
+    access.render = Find("MeshHelpers::renderMeshImmediately", data["MeshHelpers::renderMeshImmediately"], here);
+    access.materials = Find("RenderMaterialGroup::common", data["RenderMaterialGroup::common"], [](const uint8_t* m) { return Relative(m, 3); });
+    if (!access.begin || !access.vertex || !access.render || !access.materials) { fail("Unavailable on this version (see vareon.log)"); return; }
+    StartWorld(access);
+    Log("Capes: ready");
+}
+
+void Unavailable(const std::string& why) { SetStatus(why); SetZoomStatus(why); WorldUnavailable(why); }
 }
 
 void Start(HMODULE self) {
@@ -313,11 +567,19 @@ void Start(HMODULE self) {
     if (MH_Initialize() != MH_OK) { Unavailable("Unavailable: could not start the hook manager"); return; }
     StartCommands(data);
     StartCamera(data);
+    StartCapes(data);
     StartHand(data);
     StartSprint(data);
     StartCursor(data);
     uint32_t offset = 0; if (ParseNumber(data["Actor::stateVector"], offset)) stateVector = offset;
     if (ParseNumber(data["Actor::rotation"], offset)) rotation = offset;
+    if (!ParseNumber(data["ClientInstance::minecraft"], listAt.minecraft) || !ParseNumber(data["Minecraft::gameSession"], listAt.session) ||
+        !ParseNumber(data["Level::playerList"], listAt.players)) listAt.players = 0;
+    const uint8_t* tagAt = Find("Actor::getNameTag", data["Actor::getNameTag"], [](const uint8_t* m) { return m; });
+    if (tagAt && Hook(tagAt, reinterpret_cast<void*>(&OnNameTag), realNameTag)) Log("Name colours: ready");
+    if (!ParseNumber(data["Player::name"], listAt.selfName)) listAt.selfName = 0;
+    ProbePacks(data);
+
 }
 
 bool CommandsAvailable() { return ready; }
@@ -330,6 +592,11 @@ void SetSprint(bool sprint) { wantSprint = sprint; }
 bool Facing(float& yaw) {
     if (!rotation || GetTickCount64() - posAt > 500) return false;
     yaw = yawNow; return yaw >= -360 && yaw <= 360;
+}
+void WantPlayers(bool wanted) { playersWanted = wanted; if (wanted) playersSeen = true; }
+std::vector<Player> Players() {
+    std::lock_guard<std::mutex> guard(namesLock);
+    return GetTickCount64() - posAt < 500 ? players : std::vector<Player>{};
 }
 bool Position(float& x, float& y, float& z) {
     if (GetTickCount64() - posAt > 500) return false;

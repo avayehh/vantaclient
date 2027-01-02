@@ -30,7 +30,12 @@ if not exist gameinput (
   mkdir gameinput
   tar -xf gameinput.zip -C gameinput
 )
-cl /nologo /LD /MT /EHsc /O2 /std:c++20 /I%I% /I%I%\backends /Igameinput\native\include /I%M%\include Vareon.cpp sdk\sdk.cpp features\command_hotkeys.cpp features\zoom.cpp %M%\src\hook.c %M%\src\buffer.c %M%\src\trampoline.c %M%\src\hde\hde64.c %I%\imgui.cpp %I%\imgui_draw.cpp %I%\imgui_tables.cpp %I%\imgui_widgets.cpp %I%\backends\imgui_impl_dx12.cpp user32.lib advapi32.lib d3d12.lib dxgi.lib d3dcompiler.lib windowsapp.lib gameinput\native\lib\x64\GameInput.lib /Fe:Vareon.dll
+set "E=entt-fe8d7d78c4823e8a66a050bf86f5c6318cf76ce7"
+if not exist "%E%" (
+  curl -L -o entt.zip https://github.com/skypjack/entt/archive/fe8d7d78c4823e8a66a050bf86f5c6318cf76ce7.zip
+  tar -xf entt.zip
+)
+cl /nologo /LD /MT /EHsc /O2 /std:c++20 /I%I% /I%I%\backends /Igameinput\native\include /I%M%\include /I%E%\src Vareon.cpp sdk\sdk.cpp sdk\world.cpp features\capes.cpp features\cosmetics_page.cpp features\command_hotkeys.cpp features\zoom.cpp features\game_icon.cpp %M%\src\hook.c %M%\src\buffer.c %M%\src\trampoline.c %M%\src\hde\hde64.c %I%\imgui.cpp %I%\imgui_draw.cpp %I%\imgui_tables.cpp %I%\imgui_widgets.cpp %I%\backends\imgui_impl_dx12.cpp user32.lib advapi32.lib d3d12.lib dxgi.lib d3dcompiler.lib windowsapp.lib ole32.lib shell32.lib windowscodecs.lib gameinput\native\lib\x64\GameInput.lib /Fe:Vareon.dll
 if errorlevel 1 goto failed
 popd
 dotnet run --project src/Vareon.App -p:Platform=x64

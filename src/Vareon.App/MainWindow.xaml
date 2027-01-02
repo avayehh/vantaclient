@@ -8,10 +8,7 @@
     </StackPanel>
     <Grid x:Name="DragBar" Margin="0,0,92,0" Background="Transparent"><TextBlock Text="Vareon" Margin="16,8" FontSize="12" Foreground="{StaticResource Muted}"/></Grid>
     <Grid Grid.Row="1" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="24,0">
-      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <TextBlock Text="Not signed in" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
-        <Button Tag="Settings" Click="OnSettings" ToolTipService.ToolTip="Launcher settings"><FontIcon Glyph="&#xE713;" FontSize="16"/></Button>
-      </StackPanel>
+      <Button Tag="Settings" Click="OnSettings" ToolTipService.ToolTip="Launcher settings" HorizontalAlignment="Left" VerticalAlignment="Center"><FontIcon Glyph="&#xE713;" FontSize="16"/></Button>
       <SelectorBar x:Name="Nav" HorizontalAlignment="Center" VerticalAlignment="Center" SelectionChanged="OnNav">
         <SelectorBarItem Text="Play" Tag="Play" IsSelected="True"/>
         <SelectorBarItem Text="Versions" Tag="Versions"/>
@@ -20,19 +17,41 @@
         <SelectorBarItem Text="News" Tag="News"/>
       </SelectorBar>
     </Grid>
-    <Grid x:Name="Play" Grid.Row="2" Padding="24" RowSpacing="16">
+    <Grid x:Name="Play" Grid.Row="2" Padding="24" RowSpacing="16" ColumnSpacing="16">
       <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
-        <Image x:Name="PlaySkin" Height="320" PointerPressed="OnDragStart" PointerMoved="OnDrag" PointerReleased="OnDragEnd"/>
-        <TextBlock x:Name="PlayPlaceholder" Text="Import a skin to preview it here" Foreground="{StaticResource Muted}"/>
-      </StackPanel>
-      <Grid Grid.Row="1" Background="{StaticResource Surface}" Padding="16" CornerRadius="8" ColumnSpacing="24">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition/><ColumnDefinition Width="140"/></Grid.ColumnDefinitions>
+      <Grid Background="{StaticResource Surface}" Padding="8" CornerRadius="8" RowSpacing="8">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <TextBlock Text="Servers" FontWeight="SemiBold" Margin="4,4,0,0"/>
+        <ListView x:Name="ServerList" Grid.Row="1" SelectionMode="None" CanReorderItems="True" CanDragItems="True" AllowDrop="True" DragItemsCompleted="OnServersReordered">
+          <ListView.ItemContainerStyle>
+            <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+              <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+              <Setter Property="Padding" Value="4,0"/>
+            </Style>
+          </ListView.ItemContainerStyle>
+        </ListView>
+        <TextBlock x:Name="ServerNote" Grid.Row="2" TextWrapping="Wrap" FontSize="12" Margin="4,0" Foreground="{StaticResource Muted}"/>
+        <Button x:Name="AddServer" Grid.Row="3" Content="Add server" Click="OnAddServer" HorizontalAlignment="Stretch"/>
+      </Grid>
+      <Grid Grid.Column="1" RowSpacing="8">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Image x:Name="PlayLogo" Height="44" HorizontalAlignment="Center"/>
+        <Image x:Name="PlaySkin" Grid.Row="1" Stretch="Uniform" PointerPressed="OnDragStart" PointerMoved="OnDrag" PointerReleased="OnDragEnd"/>
+        <TextBlock x:Name="PlayPlaceholder" Grid.Row="2" Text="Join a world once and your skin shows here" HorizontalAlignment="Center" Foreground="{StaticResource Muted}" FontSize="12"/>
+      </Grid>
+      <Grid Grid.Row="1" Grid.ColumnSpan="3" Background="{StaticResource Surface}" Padding="16" CornerRadius="8" ColumnSpacing="24">
         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="360"/><ColumnDefinition/></Grid.ColumnDefinitions>
         <StackPanel VerticalAlignment="Center" Spacing="4">
+          <TextBlock Text="Not signed in" FontSize="12" Foreground="{StaticResource Muted}"/>
           <TextBlock x:Name="GameText"/>
           <TextBlock x:Name="GameDetail" Text="" TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Muted}"/>
         </StackPanel>
-        <Button Grid.Column="1" x:Name="LaunchButton" Content="Launch Minecraft" IsEnabled="False" Click="OnLaunch" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Height="56" FontSize="20" FontWeight="SemiBold"/>
+        <Grid Grid.Column="1" ColumnSpacing="4">
+          <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <Button x:Name="LaunchButton" Content="Launch Minecraft" IsEnabled="False" Click="OnLaunch" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch" Height="56" FontSize="20" FontWeight="SemiBold"/>
+          <DropDownButton x:Name="VersionMenu" Grid.Column="1" Height="56" ToolTipService.ToolTip="Choose version"/>
+        </Grid>
         <TextBlock Grid.Column="2" Text="No news yet" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{StaticResource Muted}"/>
       </Grid>
     </Grid>
@@ -55,17 +74,30 @@
       </StackPanel>
       <TextBlock x:Name="SkinStatus" MaxWidth="480" TextWrapping="Wrap" HorizontalAlignment="Center" Foreground="{StaticResource Muted}"/>
     </StackPanel>
-    <StackPanel x:Name="CosmeticsPage" Grid.Row="2" Padding="24" Spacing="12" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed">
-      <Image x:Name="CapeImage" Height="340" PointerPressed="OnDragStart" PointerMoved="OnDrag" PointerReleased="OnDragEnd"/>
-      <TextBlock x:Name="CapeName" HorizontalAlignment="Center"/>
-      <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
-        <Button x:Name="EquipCape" Click="OnEquipCape" Style="{StaticResource AccentButtonStyle}"/>
-        <Button Content="Import cape" Click="OnImportCape"/>
-        <Button Content="Use Vareon cape" Click="OnDefaultCape"/>
+    <Grid x:Name="CosmeticsPage" Grid.Row="2" Padding="24" ColumnSpacing="16" Visibility="Collapsed">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="160"/><ColumnDefinition/><ColumnDefinition Width="340"/></Grid.ColumnDefinitions>
+      <StackPanel Spacing="4">
+        <RadioButtons x:Name="Category" SelectedIndex="0" SelectionChanged="OnCategory" Header="Capes">
+          <x:String>All</x:String><x:String>Owned</x:String>
+        </RadioButtons>
+        <RadioButtons x:Name="Movement" SelectionChanged="OnMovement" Header="Cape movement in game" Margin="0,16,0,0">
+          <x:String>Default</x:String><x:String>Physics</x:String>
+        </RadioButtons>
+        <Button Content="Import cape" Click="OnImportCape" HorizontalAlignment="Stretch" Margin="0,24,0,0"/>
+        <TextBlock Text="Only you can see your cape for now. Ownership is kept on this PC." TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Muted}" Margin="0,8,0,0"/>
       </StackPanel>
-      <TextBlock Text="Preview only for now: capes don’t appear in game yet." FontSize="12" HorizontalAlignment="Center" Foreground="{StaticResource Muted}"/>
-      <TextBlock x:Name="CapeStatus" HorizontalAlignment="Center" Foreground="{StaticResource Muted}"/>
-    </StackPanel>
+      <GridView x:Name="Capes" Grid.Column="1" SelectionMode="Single" SelectionChanged="OnPickCape"/>
+      <Grid Grid.Column="2" Background="{StaticResource Surface}" CornerRadius="8" Padding="16" RowSpacing="8">
+        <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Image x:Name="CapeImage" Stretch="Uniform" PointerPressed="OnDragStart" PointerMoved="OnDrag" PointerReleased="OnDragEnd"/>
+        <TextBlock x:Name="CapeName" Grid.Row="1" HorizontalAlignment="Center" FontWeight="SemiBold"/>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+          <Button x:Name="EquipCape" Click="OnEquipCape" Style="{StaticResource AccentButtonStyle}" MinWidth="110"/>
+          <Button x:Name="ResetPreview" Content="Reset preview" Click="OnResetPreview"/>
+        </StackPanel>
+        <TextBlock x:Name="CapeStatus" Grid.Row="3" TextWrapping="Wrap" HorizontalAlignment="Center" Foreground="{StaticResource Muted}" FontSize="12"/>
+      </Grid>
+    </Grid>
     <ScrollViewer x:Name="NewsPage" Grid.Row="2" Padding="24" Visibility="Collapsed">
       <TextBlock x:Name="NewsText" TextWrapping="Wrap" IsTextSelectionEnabled="True"/>
     </ScrollViewer>
