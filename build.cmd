@@ -42,9 +42,9 @@ if "%~2"=="installer" goto installer
 dotnet run --project src/Vareon.App -p:Platform=x64
 goto :eof
 :installer
-set "ISCC=%ProgramFiles(x86)%\Inno Setup 6\ISCC.exe"
-if not exist "%ISCC%" set "ISCC=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
-if not exist "%ISCC%" goto noinno
+set "ISCC="
+for %%d in ("%ProgramFiles%" "%ProgramFiles(x86)%" "%LOCALAPPDATA%\Programs") do for %%v in (6 7) do if exist "%%~d\Inno Setup %%v\ISCC.exe" set "ISCC=%%~d\Inno Setup %%v\ISCC.exe"
+if not defined ISCC goto noinno
 if exist dist\app rmdir /s /q dist\app
 dotnet publish src/Vareon.App -c Release -r win-x64 --self-contained true -p:Platform=x64 -o dist\app
 if errorlevel 1 goto nopackage
@@ -53,7 +53,7 @@ if errorlevel 1 goto nopackage
 echo Done: dist\vareonclient-0.19pre.exe
 exit /b 0
 :noinno
-echo Inno Setup 6 not found. Install it from https://jrsoftware.org/isdl.php
+echo Inno Setup 6 or 7 not found. Install it from https://jrsoftware.org/isdl.php
 exit /b 1
 :nopackage
 echo The installer was not built. Send the errors shown here.
