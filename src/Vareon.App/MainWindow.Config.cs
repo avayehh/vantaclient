@@ -36,36 +36,27 @@ public sealed partial class MainWindow
         ShowKey(key);
     }
 
-    // Hides the game's own crosshair with a resource pack while Vareon's crosshair is on
-    string ApplyCrosshair()
+    // Earlier versions hid the crosshair with a resource pack. The client does it itself now, so take the pack out.
+    string RemoveCrosshairPack()
     {
         try
         {
-            var flag = Path.Combine(Data, "crosshair-on.txt");
-            var hide = File.Exists(flag) && File.ReadAllText(flag).Trim() == "1";
-            var hook = Path.Combine(Data, "crosshair-hook.txt");
-            if (File.Exists(hook) && File.ReadAllText(hook).Trim() == "1") hide = false; // the client hides it live
             const string id = "2d7c1f0e-93a4-4f7b-8a61-5c2e9b0d4a11";
-            var source = Path.Combine(AppContext.BaseDirectory, "nocross");
             foreach (var folder in GameFolders())
             {
-                if (hide)
-                    foreach (var file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
-                    {
-                        var target = Path.Combine(folder, "resource_packs", "VareonNoCrosshair", Path.GetRelativePath(source, file));
-                        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                        File.Copy(file, target, true);
-                    }
                 var list = Path.Combine(folder, "minecraftpe", "global_resource_packs.json");
-                if (!Directory.Exists(Path.GetDirectoryName(list))) continue;
-                var packs = File.Exists(list) ? System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(list))!.AsArray() : new System.Text.Json.Nodes.JsonArray();
-                for (var i = packs.Count - 1; i >= 0; i--) if ((string?)packs[i]?["pack_id"] == id) packs.RemoveAt(i);
-                if (hide) packs.Insert(0, System.Text.Json.Nodes.JsonNode.Parse($"{{\"pack_id\":\"{id}\",\"version\":[1,0,0]}}"));
-                File.WriteAllText(list, packs.ToJsonString());
+                if (File.Exists(list) && System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(list)) is System.Text.Json.Nodes.JsonArray packs)
+                {
+                    var before = packs.Count;
+                    for (var i = packs.Count - 1; i >= 0; i--) if ((string?)packs[i]?["pack_id"] == id) packs.RemoveAt(i);
+                    if (packs.Count != before) File.WriteAllText(list, packs.ToJsonString());
+                }
+                var ours = Path.Combine(folder, "resource_packs", "VareonNoCrosshair");
+                if (Directory.Exists(ours)) Directory.Delete(ours, true);
             }
             return "";
         }
-        catch (Exception e) { return " (Crosshair pack failed: " + e.Message + ")"; }
+        catch (Exception e) { return " (Couldn’t remove the old crosshair pack: " + e.Message + ")"; }
     }
 
     T Picker<T>(T picker) { WinRT.Interop.InitializeWithWindow.Initialize(picker!, WinRT.Interop.WindowNative.GetWindowHandle(this)); return picker; }
@@ -102,7 +93,7 @@ public sealed partial class MainWindow
     {
         try
         {
-            foreach (var name in new[] { "settings.json", "settings.json.bak", "client-v2.cfg", "menu-key.txt", "hotkeys.txt", "zoom.txt", "coords.txt", "hud-extra.txt", "crosshair-on.txt" })
+            foreach (var name in new[] { "settings.json", "settings.json.bak", "client-v2.cfg", "menu-key.txt", "hotkeys.txt", "zoom.txt", "coords.txt", "hud-extra.txt", "crosshair-on.txt", "cosmetics.txt", "servers.json" })
                 if (File.Exists(Path.Combine(Data, name))) File.Move(Path.Combine(Data, name), Path.Combine(Data, name + ".old"), true);
             Status.Text = "Reset. Close and reopen Vareon.";
         }

@@ -31,6 +31,9 @@ static class GameWindow
         return await Task.Run(() => Load(game.Id, dll)) ? "Vareon loaded. Press Right Shift in a world." : "Vareon failed to load";
     }
 
+    public static bool Running(MinecraftInstall install) =>
+        Process.GetProcessesByName("Minecraft.Windows").Any(p => p.MainWindowHandle != 0 && Family(p) == install.FamilyName);
+
     // True if the selected Minecraft is already running with Vareon loaded
     public static bool AlreadyInjected(MinecraftInstall install)
     {

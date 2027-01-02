@@ -1,13 +1,14 @@
 using System.Numerics;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Vareon.Core;
 using Windows.Graphics.Imaging;
 namespace Vareon.App;
 
 // Small software renderer for the 3D skin model: orthographic, depth tested, hard pixel edges
 sealed class SkinPreview(byte[] data, int width, int height)
 {
-    const int W = 240, H = 380;
+    public const int W = 360, H = 570;
     readonly byte[] _pixels = data; readonly int _width = width;
 
     // A plain grey figure, used until a skin has been imported
@@ -31,14 +32,46 @@ sealed class SkinPreview(byte[] data, int width, int height)
         return new(pixels, (int)d.PixelWidth, (int)d.PixelHeight);
     }
 
-    public void Render(WriteableBitmap target, float yaw, float pitch, bool slim, SkinPreview? cape = null)
+    // A cape: one 2:1 picture, or several stacked downwards for an animation
+    public static async Task<SkinPreview[]> LoadCapeAsync(string path)
+    {
+        var strip = await LoadAsync(path);
+        var count = CapeArt.FrameCount(strip._width, strip._pixels.Length / 4 / strip._width);
+        if (count == 0) throw new InvalidDataException("Not a cape image.");
+        var size = strip._pixels.Length / count;
+        return Enumerable.Range(0, count).Select(i => new SkinPreview(strip._pixels[(i * size)..((i + 1) * size)], strip._width, strip._width / 2)).ToArray();
+    }
+    // The 64x64 skin the client saves from the game, stored as RGBA
+    public static SkinPreview FromGame(byte[] rgba)
+    {
+        var bgra = (byte[])rgba.Clone();
+        for (var i = 0; i < bgra.Length; i += 4) (bgra[i], bgra[i + 2]) = (bgra[i + 2], bgra[i]);
+        return new(bgra, 64, 64);
+    }
+    // Slim skins leave the fourth arm column clear
+    public bool LooksSlim => height == _width && _pixels[(20 * (_width / 64) * _width + 54 * (_width / 64)) * 4 + 3] < 128;
+    // The back of a cape, enlarged without smoothing
+    public WriteableBitmap CapeThumbnail()
+    {
+        const int Zoom = 5;
+        var bitmap = new WriteableBitmap(10 * Zoom, 16 * Zoom);
+        var canvas = new byte[10 * Zoom * 16 * Zoom * 4];
+        int unit = _width / 64;
+        for (var y = 0; y < 16 * Zoom; y++) for (var x = 0; x < 10 * Zoom; x++)
+            Array.Copy(_pixels, ((unit + y * unit / Zoom) * _width + unit + x * unit / Zoom) * 4, canvas, (y * 10 * Zoom + x) * 4, 4);
+        canvas.CopyTo(bitmap.PixelBuffer);
+        return bitmap;
+    }
+
+    // swing is how far the cape's hem hangs behind the shoulders, as a part of its length
+    public void Render(WriteableBitmap target, float yaw, float pitch, bool slim, SkinPreview? cape = null, float swing = .14f)
     {
         var canvas = new byte[W * H * 4];
         var source = _pixels; var stride = _width;
         var depth = new float[W * H]; Array.Fill(depth, float.MinValue);
         var turn = Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateRotationX(pitch);
         int unit = _width / 64; bool old = height * 2 == _width; float arm = slim ? 3 : 4;
-        Vector3 Point(Vector3 p) => Vector3.Transform(p - new Vector3(0, 16, 0), turn) * new Vector3(10, 10, 10) + new Vector3(W / 2, H / 2, 0);
+        Vector3 Point(Vector3 p) => Vector3.Transform(p - new Vector3(0, 16, 0), turn) * new Vector3(15, 15, 15) + new Vector3(W / 2, H / 2, 0);
 
         void Face(Vector3 o, Vector3 u, Vector3 v, int tx, int ty, int tw, int th, bool mirror)
         {
@@ -88,10 +121,11 @@ sealed class SkinPreview(byte[] data, int width, int height)
         if (cape != null)
         {
             source = cape._pixels; stride = cape._width; unit = cape._width / 64;
-            Face(new(5, 8, -3), new(-10, 0, 0), new(0, 16, 0), 1, 1, 10, 16, false);   // outer side
-            Face(new(-5, 8, -2), new(10, 0, 0), new(0, 16, 0), 12, 1, 10, 16, false);  // inner side
-            Face(new(-5, 8, -3), new(0, 0, 1), new(0, 16, 0), 0, 1, 1, 16, false);
-            Face(new(5, 8, -2), new(0, 0, -1), new(0, 16, 0), 11, 1, 1, 16, false);
+            Vector3 fall = new(0, 16, -16 * swing);
+            Face(new(5, 8, -3), new(-10, 0, 0), fall, 1, 1, 10, 16, false);   // outer side
+            Face(new(-5, 8, -2), new(10, 0, 0), fall, 12, 1, 10, 16, false);  // inner side
+            Face(new(-5, 8, -3), new(0, 0, 1), fall, 0, 1, 1, 16, false);
+            Face(new(5, 8, -2), new(0, 0, -1), fall, 11, 1, 1, 16, false);
             Face(new(-5, 8, -3), new(10, 0, 0), new(0, 0, 1), 1, 0, 10, 1, false);
         }
         canvas.CopyTo(target.PixelBuffer);

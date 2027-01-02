@@ -12,69 +12,18 @@ public sealed partial class MainWindow
     static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Vareon");
     static string SkinFile => Path.Combine(Data, "skin.png");
     static string Skins => Path.Combine(Data, "skins");
-    readonly WriteableBitmap _bitmap = new(240, 380);
+    readonly WriteableBitmap _bitmap = new(SkinPreview.W, SkinPreview.H);
     SkinPreview? _model;
     float _yaw = 0.5f, _pitch = -0.15f;
     Windows.Foundation.Point? _drag;
 
-    readonly WriteableBitmap _capeBitmap = new(240, 380);
-    SkinPreview? _cape;
-    static string CustomCape => Path.Combine(Data, "cape.png");
-    static string DefaultCape => Path.Combine(AppContext.BaseDirectory, "vareon_cape.png");
-
     void Draw()
     {
-        var worn = _vm.Settings.CapeEquipped ? _cape : null;
-        _model?.Render(_bitmap, _yaw, _pitch, Slim.IsOn, worn);
-        (_model ?? SkinPreview.Blank()).Render(_capeBitmap, _yaw + MathF.PI, _pitch, Slim.IsOn, _cape);
+        _model?.Render(_bitmap, _yaw, _pitch, Slim.IsOn, Worn);
+        DrawCosmetics();
+        DrawPlay(true);
     }
 
-    async Task ShowCapeAsync()
-    {
-        try
-        {
-            var file = _vm.Settings.UseCustomCape && File.Exists(CustomCape) ? CustomCape : DefaultCape;
-            _cape = await SkinPreview.LoadAsync(file);
-            CapeImage.Source = _capeBitmap;
-            EquipCape.Content = _vm.Settings.CapeEquipped ? "Unequip" : "Equip";
-            CapeName.Text = file == CustomCape ? "Custom cape" : "Vareon cape";
-            Draw();
-        }
-        catch (Exception e) { CapeStatus.Text = "Couldn’t load the cape: " + e.Message; }
-    }
-
-    async void OnEquipCape(object sender, RoutedEventArgs e)
-    {
-        _vm.Settings.CapeEquipped = !_vm.Settings.CapeEquipped;
-        CapeStatus.Text = _vm.Save();
-        await ShowCapeAsync();
-    }
-
-    async void OnDefaultCape(object sender, RoutedEventArgs e)
-    {
-        _vm.Settings.UseCustomCape = false;
-        CapeStatus.Text = _vm.Save();
-        await ShowCapeAsync();
-    }
-
-    async void OnImportCape(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var picker = new FileOpenPicker();
-            picker.FileTypeFilter.Add(".png");
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, WinRT.Interop.WindowNative.GetWindowHandle(this));
-            if (await picker.PickSingleFileAsync() is not { } file) return;
-            var png = await File.ReadAllBytesAsync(file.Path);
-            if (SkinPack.ReadSize(png) != (64, 32)) { CapeStatus.Text = "A cape must be a 64×32 PNG."; return; }
-            Directory.CreateDirectory(Data);
-            await File.WriteAllBytesAsync(CustomCape, png);
-            _vm.Settings.UseCustomCape = true;
-            CapeStatus.Text = _vm.Save();
-            await ShowCapeAsync();
-        }
-        catch (Exception ex) { CapeStatus.Text = ex.Message; }
-    }
     void OnSlim(object sender, RoutedEventArgs e) { Draw(); if (File.Exists(SkinFile)) AddToPack(); }
     void OnDragStart(object sender, PointerRoutedEventArgs e)
     {
@@ -127,16 +76,15 @@ public sealed partial class MainWindow
     async Task ShowSkinAsync()
     {
         EnsurePack();
-        await ShowCapeAsync();
-        if (!File.Exists(SkinFile)) return;
-        try
-        {
-            _model = await SkinPreview.LoadAsync(SkinFile);
-            Draw();
-            SkinImage.Source = _bitmap; PlaySkin.Source = _bitmap;
-            PlayPlaceholder.Visibility = Visibility.Collapsed;
-        }
-        catch (Exception e) { SkinStatus.Text = "Couldn’t preview the skin: " + e.Message; }
+        await LoadCosmeticsAsync();
+        if (File.Exists(SkinFile))
+            try
+            {
+                _model = await SkinPreview.LoadAsync(SkinFile);
+                SkinImage.Source = _bitmap;
+            }
+            catch (Exception e) { SkinStatus.Text = "Couldn’t preview the skin: " + e.Message; }
+        StartPreviews();
     }
 
     sealed record PackIndex(int Revision, List<SkinPack.Skin> Skins);

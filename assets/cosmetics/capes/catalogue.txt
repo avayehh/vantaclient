@@ -1,0 +1,6 @@
+# id|name|file|owned (1 yes, 0 preview only)
+# Ownership is a local list: there is no account server yet.
+vareon|Vareon|vareon.png|1
+crimson|Crimson|crimson.png|1
+midnight|Midnight|midnight.png|0
+gilded|Gilded|gilded.png|0

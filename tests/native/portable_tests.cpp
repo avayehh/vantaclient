@@ -16,6 +16,8 @@
 #include "../../native/sdk/game_string.h"
 #include "../../native/sdk/pattern.h"
 #include "../../native/sdk/version_data.h"
+#include "../../native/features/cape_sim.h"
+#include "../../native/features/cosmetics_state.h"
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -25,7 +27,63 @@ using namespace vareon;
 static int failures;
 #define CHECK(x) do { if (!(x)) { std::printf("FAIL line %d: %s\n", __LINE__, #x); ++failures; } } while (0)
 
+// Runs a cape through a movement script and checks it stays whole, outside the body and finite
+template <class Sim> static void CapeMoves(const char* label) {
+    using namespace vareon::cape;
+    Sim sim; Wearer w; Shape s; int bad = 0; float trail = 0;
+    for (float rate : {30.0f, 60.0f, 240.0f}) {
+        sim.Reset(); float dt = 1 / rate; w = {};
+        for (float t = 0; t < 16; t += dt) {
+            Vec f = Forward(w.yaw); w.sneaking = t > 9 && t < 11;
+            w.prone = t > 13 && t < 15; w.pitch = w.prone ? 60 * std::sin((t - 13) * 3) : 0;
+            if (t > 1 && t < 5) w.feet = w.feet + f * (5.6f * dt);          // sprint
+            if (t > 5 && t < 6) w.feet.y += (t < 5.5f ? 4 : -4) * dt;       // jump
+            if (t > 6 && t < 7) w.feet.y -= 30 * dt;                        // long fall
+            if (t > 7 && t < 9) w.yaw += 540 * dt;                          // spin
+            if (t > 11 && t < 12) w.feet = w.feet - f * (4 * dt);           // backwards
+            if (t > 12 && t < 12.0f + dt) w.feet.x += 500;                  // teleport
+            s = sim.Update(w, dt);
+            if (rate == 60 && t > 4.5f && t < 4.5f + dt) trail = -Dot(s.point[Segments] - s.point[0], Forward(w.yaw));
+            for (int i = 1; i <= Segments; ++i) {
+                float length = Length(s.point[i] - s.point[i - 1]);
+                if (!(length > SegmentLength * 0.6f && length < SegmentLength * 1.4f)) ++bad;
+                if (Dot(s.point[i] - s.point[0], Pose(w).out) < -0.06f) ++bad; // inside the body
+                if (!w.prone && s.point[i].y - s.point[0].y > 0.4f) ++bad;
+            }
+        }
+        Vec last = s.point[Segments];
+        for (int i = 0; i < rate; ++i) s = sim.Update(w, dt);
+        CHECK(Length(s.point[Segments] - last) < 0.03f); // settles, no shaking
+        CHECK(s.point[Segments].y < s.point[0].y - 0.7f); // hangs down at rest
+    }
+    for (bool prone : {false, true}) { // at rest the cape lies on a sneaking or swimming back
+        Sim still; Wearer posed; posed.sneaking = !prone; posed.prone = prone;
+        for (int i = 0; i < 400; ++i) s = still.Update(posed, 1.0f / 60);
+        Vec tip = s.point[Segments] - s.point[0]; Body body = Pose(posed);
+        CHECK(Dot(tip, body.down) > 0.7f && Dot(tip, body.out) > -0.03f && Dot(tip, body.out) < 0.35f);
+        if (prone) CHECK(std::fabs(tip.y) < 0.35f && Anchor(posed).y < 0.6f); // low and flat, not floating
+    }
+    if (bad) std::printf("%s: %d bad rows\n", label, bad);
+    CHECK(bad == 0);
+    CHECK(trail > 0.2f); // streams behind while sprinting
+    std::printf("%s: tip trails %.2f blocks when sprinting\n", label, trail);
+}
+
 int main() {
+    CapeMoves<vareon::cape::Classic>("default");
+    CapeMoves<vareon::cape::Cloth>("physics");
+    {
+        using namespace vareon::cosmetics;
+        auto items = ParseCatalogue("# x\nvareon|Vareon|vareon.png|1\r\nlocked|Locked|l.png|0\nbad|Bad|../x.png|1\nshort|x\n");
+        CHECK(items.size() == 2 && Owned(items, "vareon") && !Owned(items, "locked") && !Owned(items, "nothing"));
+        CHECK(ParseState("1").cape == "vareon" && ParseState("0").cape.empty() && ParseState("").cape.empty());
+        State s{"crimson", true}; State back = ParseState(WriteState(s));
+        std::vector<int> delays = ParseDelays("50\r\n200\njunk\n5\n", 4);
+        CHECK(delays.size() == 4 && delays[0] == 50 && delays[1] == 200 && delays[2] == 100 && delays[3] == 20);
+        CHECK(FrameAt(delays, 0) == 0 && FrameAt(delays, 49) == 0 && FrameAt(delays, 50) == 1 && FrameAt(delays, 250) == 2 && FrameAt(delays, 370) == 0);
+        CHECK(FrameAt({}, 5) == 0);
+        CHECK(back.cape == "crimson" && back.physics && ParseState(WriteState({})).cape.empty());
+    }
     auto p = ParsePattern("48 ? 90");
     CHECK(p.size() == 3 && p[0] == 0x48 && p[1] == -1 && p[2] == 0x90);
     CHECK(ParsePattern("").empty()); CHECK(ParsePattern("? 48").empty()); CHECK(ParsePattern("4 90").empty()); CHECK(ParsePattern("ZZ").empty());
